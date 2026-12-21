@@ -1,0 +1,2 @@
+# scmusicmanager
+SC Music Manager
