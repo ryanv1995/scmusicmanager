@@ -1,6 +1,6 @@
 # SC Music Manager — V.0.3.0
 
-Een lokale Windows desktop-/webapp in **Rekordbox-stijl** voor DJ's om SoundCloud-likes gestructureerd in te lezen, koop- en downloadlinks te verzamelen, downloads automatisch uit te pakken en je muziekcollectie met playlists, subitems en ID3-tags te beheren.
+Een lokale Windows desktop-/webapp voor DJ's om SoundCloud-likes gestructureerd in te lezen, downloadlinks te verzamelen, downloads automatisch uit te pakken en je muziekcollectie met playlists, subitems en ID3-tags te beheren.
 
 > **ARVEmedia 2027 | V.0.3.0**
 
@@ -11,7 +11,7 @@ Een lokale Windows desktop-/webapp in **Rekordbox-stijl** voor DJ's om SoundClou
 - **Strikt gescheiden accounts**
   - **Preview-account** (`data/chrome_profile_prive`): leest je SoundCloud-likes en koop-/downloadknoppen (`gate.sc`) in.
   - **Download-account** (`data/chrome_profile_zakelijk`): opent downloadpagina's in een aparte, gedempte Chrome-browser zodat accounts nooit door elkaar lopen.
-- **Rekordbox-stijl Collection Interface**
+- **Collection Interface**
   - Donkere pro-audio UI met **Audio Preview Deck** (Play/Pause/Stop, versleepbare tijdlijn, volume & spatiebalk-sneltoets).
   - **Import-lijst & eigen Playlists** met drag-and-drop die direct worden gespiegeld in `music/<Playlist>/`.
   - **Meerkeuze-filters** op Domein, Status en Linktype (worden automatisch onthouden).
@@ -28,35 +28,6 @@ Een lokale Windows desktop-/webapp in **Rekordbox-stijl** voor DJ's om SoundClou
   - Vult je eigen naam, e-mailadres, comment-tekst en consent-checkbox automatisch voor in.
   - Dempt de Download-browser, sluit social-popups (Instagram/TikTok/enz.) automatisch na de ingestelde tijd, minimaliseert de browser zodra een download loopt, en toont kort `Download klaar` wanneer een download is afgerond.
 
----
-
-## Installatie & Gebruik
-
-### Optie 1 — Zelf draaien met Python (aanbevolen voor development)
-
-**Vereisten:** Windows 10/11, Python 3.11+ en Google Chrome.
-
-```powershell
-# 1. Maak een virtual environment aan en activeer deze
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-
-# 2. Installeer dependencies
-pip install -r requirements.txt
-
-# 3. Start de applicatie
-.\start.bat
-```
-
-De applicatie opent automatisch op `http://127.0.0.1:8000` en draait met een icoon in het Windows-systeemvak.
-
-### Optie 2 — Zelf een Windows `.exe` bouwen
-
-```powershell
-.\build.bat
-```
-
-De complete, zelfstandige Windows-build wordt aangemaakt in `dist/SCMusicManager_v0.3.0/SCMusicManager.exe` (met verborgen console en systeemvak-icoon).
 
 ### Chrome-extensie eenmalig koppelen (Download-browser)
 
@@ -65,40 +36,7 @@ De complete, zelfstandige Windows-build wordt aangemaakt in `dist/SCMusicManager
 3. Zet rechtsboven **Ontwikkelaarsmodus** aan.
 4. Klik op **Uitgepakte extensie laden** en kies de map `chrome_extension_autofill/`.
 
----
 
-## Projectstructuur
-
-```text
-├── app/
-│   ├── __init__.py              # App-naam en versie (0.3.0)
-│   ├── main.py                  # FastAPI backend & API-endpoints
-│   ├── db.py                    # SQLite database (tracks, subitems, playlists, instellingen)
-│   ├── scanner.py               # SoundCloud likes-scanner (Preview-account)
-│   ├── business_browser.py      # Download-browser launcher (Download-account)
-│   ├── watcher.py               # Downloads-watcher, zip-uitpakker, playlist-sync & archief
-│   ├── tagger.py                # ID3 / audiotag reader & writer (Mutagen)
-│   ├── url_parser.py            # gate.sc decoder, domein-classificatie & bestandsnamen
-│   └── static/                  # Rekordbox-stijl frontend (index.html, style.css, app.js)
-├── chrome_extension_autofill/   # Manifest V3 Chrome-extensie (autofill, tabbeheer, live progress)
-├── tests/
-│   └── test_core.py             # Geautomatiseerde test-suite
-├── run.py                       # Startscript met systeemvak-icoon (pystray)
-├── build_assets.py              # App-icoon & Windows version-info generator
-├── build_exe.py                 # PyInstaller build-script
-├── start.bat                    # Snelstart voor development
-├── build.bat                    # Snelstart voor .exe build
-└── requirements.txt             # Python dependencies
-```
-
----
-
-## Tests draaien
-
-```powershell
-$env:PYTHONPATH="."
-.\.venv\Scripts\python.exe tests\test_core.py
-```
 
 ---
 
