@@ -1,0 +1,102 @@
+name: Build Windows & macOS Releases
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optionele bestaande release-tag (bijv. v0.3.0) om de builds direct aan toe te voegen"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows (.exe)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Build Windows executable
+        run: python build_exe.py
+
+      - name: Package Windows release zip
+        shell: pwsh
+        run: |
+          $ver = python -c "from app import APP_VERSION; print(APP_VERSION)"
+          $zipName = "SCMusicManager_v${ver}_Windows.zip"
+          Compress-Archive -Path "dist/SCMusicManager_v${ver}/*" -DestinationPath "dist/$zipName" -Force
+          echo "ZIP_PATH=dist/$zipName" >> $env:GITHUB_ENV
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SCMusicManager-Windows
+          path: ${{ env.ZIP_PATH }}
+
+      - name: Attach Windows zip to GitHub Release
+        if: github.event_name == 'release' || inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.event_name }}" -eq "release") { "${{ github.event.release.tag_name }}" } else { "${{ inputs.release_tag }}" }
+          gh release upload "$tag" "${{ env.ZIP_PATH }}" --clobber
+
+  build-macos:
+    name: Build macOS (.app)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Build macOS .app bundle
+        run: python build_exe.py
+
+      - name: Package macOS release zip
+        run: |
+          VER=$(python -c "from app import APP_VERSION; print(APP_VERSION)")
+          ZIP_NAME="SCMusicManager_v${VER}_macOS.zip"
+          cd "dist/SCMusicManager_v${VER}_macOS"
+          ditto -c -k --sequesterRsrc --keepParent SCMusicManager.app "../${ZIP_NAME}"
+          # Include chrome_extension_autofill inside the same zip alongside the .app
+          zip -r "../${ZIP_NAME}" chrome_extension_autofill
+          echo "ZIP_PATH=dist/${ZIP_NAME}" >> "$GITHUB_ENV"
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SCMusicManager-macOS
+          path: ${{ env.ZIP_PATH }}
+
+      - name: Attach macOS zip to GitHub Release
+        if: github.event_name == 'release' || inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}"
+          gh release upload "$TAG" "${{ env.ZIP_PATH }}" --clobber
