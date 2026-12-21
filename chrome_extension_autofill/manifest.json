@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "SC Download-account Autofill",
+  "version": "1.12.1",
+  "description": "Vult naam, e-mail en comment-tekst automatisch in, dempt de download-browser, koppelt parallelle downloads exact terug, sluit alleen social-popups (Instagram/TikTok/enz.) na 10s en sluit het download-tabblad pas na voltooide download.",
+  "permissions": [
+    "scripting",
+    "activeTab",
+    "tabs",
+    "downloads",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:8000/*",
+    "http://*/*",
+    "https://*/*"
+  ],
+  "action": {
+    "default_title": "E-mailadres & comment nu invullen (Download-account)"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["config.js", "content.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
+}

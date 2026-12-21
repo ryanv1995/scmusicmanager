@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SC Music Manager — Collection</title>
+  <link rel="stylesheet" href="/static/style.css?v=17" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Toast notifications -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- Top Pro-Audio Toolbar (Rekordbox-style) -->
+    <header class="rb-topbar">
+      <div class="rb-topbar-left">
+        <div class="rb-mode-tag">COLLECTION</div>
+        <span class="rb-version">v0.3.0</span>
+
+        <div class="rb-sep"></div>
+
+        <button id="btnOpenLogin" class="rb-btn" title="Open Preview-account Chrome om in te loggen">
+          <svg class="ic" viewBox="0 0 16 16"><path fill="currentColor" d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 1.5c-2.67 0-5 1.34-5 3V14h10v-1.5c0-1.66-2.33-3-5-3Z"/></svg>
+          Preview Login
+        </button>
+
+        <div class="rb-inline-field" title="Aantal SoundCloud-likes om in te lezen">
+          <span>Likes</span>
+          <input id="inputMaxLikes" type="number" min="1" max="5000" value="50" />
+        </div>
+
+        <button id="btnScanLikes" class="rb-btn rb-btn-blue">
+          <svg class="ic" viewBox="0 0 16 16"><path fill="currentColor" d="M8 2a6 6 0 1 0 5.65 8h-1.6A4.5 4.5 0 1 1 8 3.5V6l3.5-2.75L8 .5V2Z"/></svg>
+          Scan Likes
+        </button>
+
+        <button id="btnStopScan" class="rb-btn rb-btn-danger hidden">Stop</button>
+        <button id="btnCloseBrowser" class="rb-btn rb-btn-ghost hidden">Sluit Preview</button>
+
+        <div class="rb-sep"></div>
+
+        <button id="btnOpenBusinessLogin" class="rb-btn" title="Open Download-account Chrome om in te loggen">
+          <svg class="ic" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1v8.2l2.6-2.6 1.06 1.06L8 11.32 4.34 7.66 5.4 6.6 8 9.2V1h0ZM2 12.5h12V14H2v-1.5Z"/></svg>
+          Download Login
+        </button>
+        <button id="btnCloseBusinessBrowser" class="rb-btn rb-btn-ghost hidden">Sluit Download</button>
+      </div>
+
+      <div class="rb-topbar-right">
+        <div class="rb-meters">
+          <span class="rb-meter"><em id="statTotal">0</em> Totaal</span>
+          <span class="rb-meter"><em id="statWithLink">0</em> Links</span>
+          <span class="rb-meter rb-meter-blue"><em id="statNieuw">0</em> Nieuw</span>
+          <span class="rb-meter rb-meter-green"><em id="statGedownload">0</em> Klaar</span>
+          <span class="rb-meter rb-meter-amber"><em id="statBetaald">0</em> Betaald</span>
+          <span class="rb-meter"><em id="statDomains">0</em> Playlists</span>
+        </div>
+
+        <div class="rb-sep"></div>
+
+        <button id="btnOpenFolder" class="rb-btn" title="Open muziekmap in Verkenner">Muziekmap</button>
+        <a href="/api/tracks/export/csv" class="rb-btn" title="Exporteer overzicht als CSV">CSV</a>
+        <button id="btnOpenSettings" class="rb-icon-btn" title="Instellingen (Preferences)">
+          <svg class="ic" viewBox="0 0 16 16"><path fill="currentColor" d="M9.4 1.3h-2.8l-.4 1.8a5 5 0 0 0-1.2.7l-1.7-.6-1.4 2.4 1.3 1.2a5.2 5.2 0 0 0 0 1.4L1.9 9.4l1.4 2.4 1.7-.6c.4.3.8.5 1.2.7l.4 1.8h2.8l.4-1.8c.4-.2.8-.4 1.2-.7l1.7.6 1.4-2.4-1.3-1.2c.1-.5.1-.9 0-1.4l1.3-1.2-1.4-2.4-1.7.6a5 5 0 0 0-1.2-.7l-.4-1.8ZM8 5.6A2.4 2.4 0 1 1 8 10.4 2.4 2.4 0 0 1 8 5.6Z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Secondary Utility Strip: Watcher LED, Open Parallel Downloads, Live Scanner Progress -->
+    <div class="rb-subbar">
+      <div class="rb-subbar-left">
+        <span id="watcherDot" class="rb-led"></span>
+        <span class="rb-subbar-label">WATCHER</span>
+        <span id="watcherDirLabel" class="rb-subbar-muted">Laden...</span>
+
+        <div class="rb-sep"></div>
+
+        <span id="scannerStatusPill" class="rb-status-tag">Klaar</span>
+
+        <div id="scanProgressWrap" class="rb-progress-inline hidden">
+          <div class="rb-progress-track">
+            <div id="scanProgressBar" class="rb-progress-fill" style="width: 0%"></div>
+          </div>
+          <span id="scanProgressCounts" class="rb-mono">0/0</span>
+          <span id="scanProgressText" class="rb-subbar-muted"></span>
+        </div>
+
+        <button id="btnToggleLogs" class="rb-text-btn" title="Scanner logboek tonen/verbergen">
+          Log: <span id="scannerLogLast">Klaar om te starten.</span>
+        </button>
+      </div>
+
+      <div class="rb-subbar-right">
+        <div id="activeTrackDisplay" class="rb-open-strip">
+          <span class="rb-subbar-muted">Geen open downloads</span>
+        </div>
+        <button id="btnOpenNext" class="rb-btn rb-btn-blue">Volgende 'Nieuw' &rarr;</button>
+        <button id="btnClearActive" class="rb-btn rb-btn-ghost hidden">Wissen</button>
+      </div>
+    </div>
+
+    <!-- Collapsible Scanner Log Drawer -->
+    <div id="scannerLogDrawer" class="rb-log-drawer hidden">
+      <div id="scannerLogs" class="rb-log-content"></div>
+    </div>
+
+    <!-- Live Active Browser Downloads Strip (only shown while Chrome is downloading) -->
+    <div id="activeDownloadsWrap" class="rb-active-dl-bar hidden">
+      <div class="rb-active-dl-head">
+        <span class="rb-led rb-led-blue"></span>
+        <span id="activeDownloadsTitle" class="rb-active-dl-title">ACTIEVE DOWNLOADS</span>
+      </div>
+      <div id="activeDownloadsList" class="rb-active-dl-list"></div>
+    </div>
+
+    <!-- Unmatched Downloads Bar (only shown when needed) -->
+    <div id="unmatchedWrap" class="rb-unmatched-bar hidden">
+      <span class="rb-unmatched-title">Ongekoppelde downloads:</span>
+      <div id="unmatchedList" class="rb-unmatched-items"></div>
+    </div>
+
+    <!-- Rekordbox Audio Preview Deck -->
+    <div class="rb-deck" id="audioDeck">
+      <audio id="audioPlayer" preload="metadata"></audio>
+
+      <div class="rb-deck-transport">
+        <button id="btnPlayerPlay" class="rb-transport-btn rb-play-btn" title="Afspelen / Pauzeren (Spatiebalk)" disabled>
+          <svg id="iconPlay" viewBox="0 0 16 16"><path fill="currentColor" d="M4.2 2.5 13 8l-8.8 5.5v-11Z"/></svg>
+          <svg id="iconPause" class="hidden" viewBox="0 0 16 16"><path fill="currentColor" d="M3.5 2.5h3.2v11H3.5v-11Zm5.8 0h3.2v11H9.3v-11Z"/></svg>
+        </button>
+        <button id="btnPlayerStop" class="rb-transport-btn" title="Stoppen" disabled>
+          <svg viewBox="0 0 16 16"><path fill="currentColor" d="M3.5 3.5h9v9h-9v-9Z"/></svg>
+        </button>
+      </div>
+
+      <div class="rb-deck-info">
+        <div id="playerArt" class="rb-deck-art">SC</div>
+        <div class="rb-deck-meta">
+          <div class="rb-deck-title-row">
+            <span id="playerTitle" class="rb-deck-title">Geen track geladen</span>
+            <span id="playerExtBadge" class="rb-ext-badge hidden"></span>
+          </div>
+          <span id="playerArtist" class="rb-deck-artist">Klik op &#9654; bij een gedownloade track of subitem om te luisteren</span>
+        </div>
+      </div>
+
+      <div class="rb-deck-timeline">
+        <span id="playerTimeCur" class="rb-deck-time">00:00</span>
+        <input id="playerSeek" class="rb-seek-slider" type="range" min="0" max="1000" value="0" step="1" disabled />
+        <span id="playerTimeTot" class="rb-deck-time">00:00</span>
+      </div>
+
+      <div class="rb-deck-volume">
+        <button id="btnPlayerMute" class="rb-vol-btn" title="Geluid dempen">
+          <svg id="iconVolOn" viewBox="0 0 16 16"><path fill="currentColor" d="M2 6h2.8L8.5 2.8v10.4L4.8 10H2V6Zm8.5-.9a4 4 0 0 1 0 5.8l-.9-.9a2.7 2.7 0 0 0 0-4l.9-.9Zm2-2a6.6 6.6 0 0 1 0 9.8l-.9-.9a5.3 5.3 0 0 0 0-8l.9-.9Z"/></svg>
+          <svg id="iconVolOff" class="hidden" viewBox="0 0 16 16"><path fill="currentColor" d="M2 6h2.8L8.5 2.8v10.4L4.8 10H2V6Zm8.4-.1 1.6 1.6 1.6-1.6.9.9L12.9 8.4l1.6 1.6-.9.9L12 9.3l-1.6 1.6-.9-.9 1.6-1.6-1.6-1.6.9-.9Z"/></svg>
+        </button>
+        <input id="playerVolume" class="rb-vol-slider" type="range" min="0" max="100" value="85" step="1" title="Volume" />
+      </div>
+    </div>
+
+    <!-- Main Rekordbox Split Workspace -->
+    <div class="rb-workspace">
+      <!-- Far-left Icon Rail (Status quick-filters, like Rekordbox Collection strip) -->
+      <nav class="rb-rail" aria-label="Status filter">
+        <button class="rb-rail-btn active" data-rail-status="all" title="Alle tracks">
+          <svg viewBox="0 0 16 16"><path fill="currentColor" d="M2 3h12v1.5H2V3Zm0 4.25h12v1.5H2v-1.5Zm0 4.25h12V13H2v-1.5Z"/></svg>
+        </button>
+        <button class="rb-rail-btn" data-rail-status="nieuw" title="Nieuw (te downloaden)">
+          <svg viewBox="0 0 16 16"><path fill="currentColor" d="M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2Zm.75 3v2.25H11v1.5H8.75V11h-1.5V8.75H5v-1.5h2.25V5h1.5Z"/></svg>
+        </button>
+        <button class="rb-rail-btn" data-rail-status="gedownload" title="Gedownload">
+          <svg viewBox="0 0 16 16"><path fill="currentColor" d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm2.9 4.9-3.6 3.9-2.2-2.1 1-1.1 1.2 1.1 2.6-2.8 1 1Z"/></svg>
+        </button>
+        <button class="rb-rail-btn" data-rail-status="betaald" title="Betaald / Later kopen">
+          <svg viewBox="0 0 16 16"><path fill="currentColor" d="M2 3.5h1.5l1.6 6.5h6.7l1.4-4.5H5.2l-.3-1.2h9.8l-1.9 6.7H4.2L2.6 4.7H2V3.5Zm3.5 9a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5Zm6 0a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5Z"/></svg>
+        </button>
+        <button class="rb-rail-btn" data-rail-status="overgeslagen" title="Overgeslagen">
+          <svg viewBox="0 0 16 16"><path fill="currentColor" d="M3 3.5 9.5 8 3 12.5v-9Zm7.5 0H12v9h-1.5v-9Z"/></svg>
+        </button>
+        <button class="rb-rail-btn" data-rail-status="geen_link" title="Geen link">
+          <svg viewBox="0 0 16 16"><path fill="currentColor" d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm-3.5 5.75h7v1.5h-7v-1.5Z"/></svg>
+        </button>
+        <button class="rb-rail-btn" data-rail-status="verwijderd" title="Verwijderd / Archief">
+          <svg viewBox="0 0 16 16"><path fill="currentColor" d="M5.5 2h5l.5 1H14v1.5H2V3h3l.5-1ZM3.5 5.5h9l-.7 8.5H4.2l-.7-8.5Z"/></svg>
+        </button>
+      </nav>
+
+      <!-- Left Collection & Playlists Tree Sidebar (Rekordbox style) -->
+      <aside class="rb-sidebar">
+        <div class="rb-pane-header">
+          <span>Collection</span>
+        </div>
+        <div id="collectionNav" class="rb-collection-nav">
+          <button id="btnImportList" class="domain-item active" data-playlist-drop="">
+            <span class="rb-tree-label">
+              <svg class="ic" viewBox="0 0 16 16"><path fill="currentColor" d="M2 3h12v10H2V3Zm1.5 1.5v7h9v-7h-9ZM5 6h6v1.2H5V6Zm0 2.5h4.5v1.2H5V8.5Z"/></svg>
+              <span class="domain-name">Import</span>
+            </span>
+            <span class="domain-counts">
+              <span id="importNewCount" class="domain-new-cnt"></span>
+              <span id="importTotalCount" class="domain-tot-cnt">0</span>
+            </span>
+          </button>
+        </div>
+
+        <div class="rb-pane-header rb-pane-header-split">
+          <span>Playlists</span>
+          <button id="btnNewPlaylist" class="rb-pane-add-btn" title="Nieuwe playlist aanmaken">+</button>
+        </div>
+
+        <form id="newPlaylistForm" class="rb-new-playlist-form hidden">
+          <input id="inputNewPlaylistName" type="text" placeholder="Naam van playlist..." maxlength="80" autocomplete="off" />
+          <button type="submit" class="rb-btn rb-btn-blue rb-btn-xs">OK</button>
+        </form>
+
+        <div id="playlistsList" class="rb-tree">
+          <div class="rb-empty-small">Klik op + om een playlist te maken</div>
+        </div>
+      </aside>
+
+      <!-- Right Collection Table Pane -->
+      <section class="rb-browser">
+        <div class="rb-browser-bar">
+          <div class="rb-browser-title">
+            <span id="tracksCountLabel">Import (0 Tracks)</span>
+            <span id="activeFilterLabel" class="rb-filter-chip"></span>
+            <button id="btnResetFilters" class="rb-text-btn hidden">Reset</button>
+          </div>
+
+          <div class="rb-browser-controls">
+            <div class="rb-ms" id="msDomain">
+              <button type="button" class="rb-ms-trigger" id="btnMsDomain">Domein: Alle</button>
+              <div class="rb-ms-menu hidden" id="menuMsDomain"></div>
+            </div>
+
+            <div class="rb-ms" id="msStatus">
+              <button type="button" class="rb-ms-trigger" id="btnMsStatus">Status: Alle</button>
+              <div class="rb-ms-menu hidden" id="menuMsStatus"></div>
+            </div>
+
+            <div class="rb-ms" id="msLinkType">
+              <button type="button" class="rb-ms-trigger" id="btnMsLinkType">Type: Alle</button>
+              <div class="rb-ms-menu hidden" id="menuMsLinkType"></div>
+            </div>
+
+            <select id="selectSort" class="rb-select" title="Sorteervolgorde">
+              <option value="like_index">Sort: Like #</option>
+              <option value="created_at">Sort: Importdatum</option>
+              <option value="downloaded_at">Sort: Downloaddatum</option>
+              <option value="domain">Sort: Domein</option>
+              <option value="artist">Sort: Artiest</option>
+              <option value="status">Sort: Status</option>
+              <option value="updated_at">Sort: Bijgewerkt</option>
+            </select>
+
+            <label class="rb-check-inline">
+              <input id="chkOnlyWithLink" type="checkbox" />
+              <span>Met link</span>
+            </label>
+
+            <div class="rb-search-wrap">
+              <svg class="ic rb-search-ic" viewBox="0 0 16 16"><path fill="currentColor" d="M6.8 2a4.8 4.8 0 1 0 3.04 8.51l3.33 3.33 1.06-1.06-3.33-3.33A4.8 4.8 0 0 0 6.8 2Zm0 1.4a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8Z"/></svg>
+              <input id="inputSearch" type="search" placeholder="Search" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Dense Rekordbox Track Data Table -->
+        <div class="rb-table-wrap">
+          <table id="tracksTable" class="rb-table">
+            <colgroup id="tracksColGroup">
+              <col data-col="idx" />
+              <col data-col="play" />
+              <col data-col="art" />
+              <col data-col="title" />
+              <col data-col="artist" />
+              <col data-col="playlist" />
+              <col data-col="import_date" />
+              <col data-col="download_date" />
+              <col data-col="gate" />
+              <col data-col="status" />
+              <col data-col="del" />
+            </colgroup>
+            <thead id="tracksTableHead" title="Rechtermuisklik om kolommen te kiezen; sleep de rand om breedte aan te passen">
+              <tr>
+                <th class="col-idx" data-col="idx">#</th>
+                <th class="col-play" data-col="play"></th>
+                <th class="col-art" data-col="art"></th>
+                <th class="col-title" data-col="title">Track Title</th>
+                <th class="col-artist" data-col="artist">Artist</th>
+                <th class="col-playlist" data-col="playlist">Playlist</th>
+                <th class="col-date" data-col="import_date">Import</th>
+                <th class="col-date" data-col="download_date">Gedownload</th>
+                <th class="col-gate" data-col="gate">Gate</th>
+                <th class="col-status" data-col="status">Status</th>
+                <th class="col-del" data-col="del"></th>
+              </tr>
+            </thead>
+            <tbody id="tracksList">
+              <tr>
+                <td colspan="11" class="rb-empty-cell">
+                  Nog geen tracks ingelezen. Klik linksboven op <b>Preview Login</b> en daarna op <b>Scan Likes</b>.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Rekordbox-Style Preferences Modal -->
+  <div id="settingsModal" class="rb-modal-backdrop hidden">
+    <div class="rb-prefs-window">
+      <div class="rb-prefs-titlebar">
+        <span class="rb-prefs-title">Preferences</span>
+        <button id="btnCloseSettings" class="rb-prefs-close" title="Sluiten">&times;</button>
+      </div>
+
+      <form id="settingsForm" class="rb-prefs-body">
+        <!-- Left Category Sidebar (Rekordbox style) -->
+        <aside class="rb-prefs-nav">
+          <button type="button" class="rb-prefs-nav-item active" data-pref-tab="files">
+            <svg class="ic" viewBox="0 0 16 16"><path fill="currentColor" d="M1.5 3h4.6l1.3 1.5h7.1V13h-13V3Zm1.5 3v5.5h10V6H3Z"/></svg>
+            <span>Bestanden</span>
+          </button>
+          <button type="button" class="rb-prefs-nav-item" data-pref-tab="browser">
+            <svg class="ic" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm0 1.4a5.1 5.1 0 0 1 4.6 2.9H3.4A5.1 5.1 0 0 1 8 2.9Zm-4.9 4.3h9.8c.1.5.1 1.1 0 1.6H3.1a5 5 0 0 1 0-1.6Zm.3 3h9.2a5.1 5.1 0 0 1-9.2 0Z"/></svg>
+            <span>Download-browser</span>
+          </button>
+          <button type="button" class="rb-prefs-nav-item" data-pref-tab="scanner">
+            <svg class="ic" viewBox="0 0 16 16"><path fill="currentColor" d="M2 5h1.5v6H2V5Zm3-2h1.5v10H5V3Zm3 3h1.5v4H8V6Zm3-4h1.5v12H11V2Zm3 4h1.5v4H14V6Z"/></svg>
+            <span>Scanner</span>
+          </button>
+          <button type="button" class="rb-prefs-nav-item" data-pref-tab="maintenance">
+            <svg class="ic" viewBox="0 0 16 16"><path fill="currentColor" d="M2 3.5h12V5H2V3.5Zm0 3.75h12v1.5H2v-1.5ZM2 11h12v1.5H2V11Z"/></svg>
+            <span>Onderhoud</span>
+          </button>
+        </aside>
+
+        <!-- Right Tabbed Content Pane -->
+        <div class="rb-prefs-content">
+          <!-- TAB 1: Bestanden -->
+          <div class="rb-pref-pane active" data-pref-pane="files">
+            <div class="rb-pref-group">
+              <h4>Mappen</h4>
+              <div class="rb-pref-row-field">
+                <label for="setDownloadsDir">Downloads-map</label>
+                <input id="setDownloadsDir" class="rb-input" type="text" required />
+              </div>
+              <div class="rb-pref-row-field">
+                <label for="setMusicDir">Muziekmap</label>
+                <input id="setMusicDir" class="rb-input" type="text" required />
+              </div>
+              <label class="rb-switch-row">
+                <input id="setArchiveDeletedFiles" type="checkbox" class="rb-switch-input" />
+                <span class="rb-switch"></span>
+                <span>Verwijderde bestanden bewaren in archiefmap (i.p.v. definitief wissen)</span>
+              </label>
+              <div class="rb-pref-row-field">
+                <label for="setArchiveDir">Archiefmap</label>
+                <input id="setArchiveDir" class="rb-input" type="text" />
+              </div>
+            </div>
+
+            <div class="rb-pref-divider"></div>
+
+            <div class="rb-pref-group">
+              <h4>Automatische Verwerking</h4>
+              <label class="rb-switch-row">
+                <input id="setWatcherEnabled" type="checkbox" class="rb-switch-input" />
+                <span class="rb-switch"></span>
+                <span>Downloads-map automatisch bewaken</span>
+              </label>
+              <label class="rb-switch-row">
+                <input id="setAutoOrganize" type="checkbox" class="rb-switch-input" />
+                <span class="rb-switch"></span>
+                <span>Downloads automatisch koppelen &amp; verplaatsen</span>
+              </label>
+              <label class="rb-switch-row">
+                <input id="setAutoExtractZips" type="checkbox" class="rb-switch-input" />
+                <span class="rb-switch"></span>
+                <span>Zip-bestanden automatisch uitpakken en opruimen</span>
+              </label>
+              <label class="rb-switch-row">
+                <input id="setFlattenMusicDir" type="checkbox" class="rb-switch-input" />
+                <span class="rb-switch"></span>
+                <span>Alle muziek direct plat in de muziekmap (geen submappen)</span>
+              </label>
+              <label class="rb-switch-row">
+                <input id="setAutoTagAudio" type="checkbox" class="rb-switch-input" />
+                <span class="rb-switch"></span>
+                <span>Ontbrekende artiest- &amp; titeltags uit bestandsnaam invullen</span>
+              </label>
+            </div>
+
+            <div class="rb-pref-divider"></div>
+
+            <div class="rb-pref-group">
+              <h4>Voorkeursformaat bij Dubbele Bestanden</h4>
+              <div class="rb-pref-row-field">
+                <label for="setPreferredFormat">Formaatvoorkeur</label>
+                <select id="setPreferredFormat" class="rb-select rb-select-dark">
+                  <option value="wav">WAV (voorkeur voor .wav boven .mp3)</option>
+                  <option value="flac">FLAC / Lossless (voorkeur voor .flac)</option>
+                  <option value="mp3">MP3 (voorkeur voor compacte .mp3)</option>
+                  <option value="keep_all">Alle formaten bewaren (niet ontdubbelen)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: Download-browser -->
+          <div class="rb-pref-pane" data-pref-pane="browser">
+            <div class="rb-pref-group">
+              <h4>Autofill (Chrome-extensie)</h4>
+              <label class="rb-switch-row">
+                <input id="setAutofillEnabled" type="checkbox" class="rb-switch-input" />
+                <span class="rb-switch"></span>
+                <span>Naam, e-mail &amp; comment automatisch voorinvullen</span>
+              </label>
+              <div class="rb-pref-row-field">
+                <label for="setAutofillName">Naam</label>
+                <input id="setAutofillName" class="rb-input" type="text" placeholder="Your Name" />
+              </div>
+              <div class="rb-pref-row-field">
+                <label for="setAutofillEmail">E-mailadres</label>
+                <input id="setAutofillEmail" class="rb-input" type="text" placeholder="your@email.com" />
+              </div>
+              <div class="rb-pref-row-field">
+                <label for="setAutofillComment">Comment-tekst</label>
+                <input id="setAutofillComment" class="rb-input" type="text" placeholder="yeah!" />
+              </div>
+            </div>
+
+            <div class="rb-pref-divider"></div>
+
+            <div class="rb-pref-group">
+              <h4>Geluid &amp; Tabbladbeheer</h4>
+              <label class="rb-switch-row">
+                <input id="setMuteBusinessBrowser" type="checkbox" class="rb-switch-input" />
+                <span class="rb-switch"></span>
+                <span>Geluid volledig dempen in Download-browser</span>
+              </label>
+              <label class="rb-switch-row">
+                <input id="setAutoClosePopupTabs" type="checkbox" class="rb-switch-input" />
+                <span class="rb-switch"></span>
+                <span>Geopende link-tabbladen (Instagram, TikTok) automatisch sluiten</span>
+              </label>
+              <div class="rb-pref-row-field">
+                <label for="setAutoClosePopupSeconds">Sluiten na (seconden)</label>
+                <input id="setAutoClosePopupSeconds" class="rb-input rb-input-sm" type="number" min="2" max="120" value="10" />
+              </div>
+              <label class="rb-switch-row">
+                <input id="setAutoCloseDownloadTab" type="checkbox" class="rb-switch-input" />
+                <span class="rb-switch"></span>
+                <span>Download-tabblad automatisch sluiten na voltooide download</span>
+              </label>
+              <label class="rb-switch-row">
+                <input id="setMinimizeOnDownload" type="checkbox" class="rb-switch-input" />
+                <span class="rb-switch"></span>
+                <span>Download-browser minimaliseren zodra download actief loopt</span>
+              </label>
+            </div>
+
+            <div class="rb-pref-divider"></div>
+
+            <div class="rb-pref-group">
+              <h4>Chrome-extensie Pad (eenmalig via chrome://extensions)</h4>
+              <div class="rb-code-box" id="autofillExtDir">...\chrome_extension_autofill</div>
+            </div>
+          </div>
+
+          <!-- TAB 3: Scanner -->
+          <div class="rb-pref-pane" data-pref-pane="scanner">
+            <div class="rb-pref-group">
+              <h4>SoundCloud Likes Scanner (Preview-account)</h4>
+              <label class="rb-switch-row">
+                <input id="setScanOpenTrackPages" type="checkbox" class="rb-switch-input" />
+                <span class="rb-switch"></span>
+                <span>Elke trackpagina openen om de koop-/downloadknop te zoeken</span>
+              </label>
+              <div class="rb-pref-row-field">
+                <label for="setDelayMs">Vertraging tussen pagina's (ms)</label>
+                <input id="setDelayMs" class="rb-input rb-input-sm" type="number" min="300" max="10000" step="100" />
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: Onderhoud -->
+          <div class="rb-pref-pane" data-pref-pane="maintenance">
+            <div class="rb-pref-group">
+              <h4>Handmatige Onderhoudsacties</h4>
+              <p class="rb-pref-hint">Deze taken lopen standaard automatisch, maar je kunt ze hier direct nog een keer uitvoeren op bestaande bestanden of tracks.</p>
+              <div class="rb-pref-actions">
+                <button type="button" id="btnCleanupMusic" class="rb-btn">Muziekmap nu opschonen (zips, dubbele &amp; tags)</button>
+                <button type="button" id="btnRescanNoLink" class="rb-btn">Tracks met 'Geen link' opnieuw scannen</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fixed Bottom Footer inside Right Content -->
+          <div class="rb-prefs-footer">
+            <span class="rb-prefs-brand">ARVEmedia 2027 | V.0.3.0</span>
+            <div class="rb-prefs-footer-actions">
+              <button type="button" id="btnCancelSettings" class="rb-btn">Annuleren</button>
+              <button type="submit" class="rb-btn rb-btn-blue">Opslaan</button>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Rekordbox-Style ID3 / Audio Tag Editor Modal -->
+  <div id="tagModal" class="rb-modal-backdrop hidden">
+    <div class="rb-tag-window">
+      <div class="rb-prefs-titlebar">
+        <span class="rb-prefs-title">ID3 Tag Editor</span>
+        <button type="button" id="btnCloseTagModal" class="rb-prefs-close" title="Sluiten">&times;</button>
+      </div>
+
+      <form id="tagForm" class="rb-tag-body">
+        <div class="rb-tag-filebar">
+          <span id="tagExtBadge" class="rb-ext-badge">DB</span>
+          <div class="rb-tag-filemeta">
+            <div id="tagFilename" class="rb-tag-filename">Laden...</div>
+            <div id="tagFileNotice" class="rb-tag-notice"></div>
+          </div>
+        </div>
+
+        <div class="rb-tag-fields">
+          <div class="rb-tag-row">
+            <label for="tagArtist">Artiest</label>
+            <input id="tagArtist" class="rb-input" type="text" autocomplete="off" placeholder="Artiestnaam" />
+          </div>
+          <div class="rb-tag-row">
+            <label for="tagTitle">Titel</label>
+            <input id="tagTitle" class="rb-input" type="text" autocomplete="off" placeholder="Tracktitel" />
+          </div>
+
+          <div class="rb-tag-tools">
+            <button type="button" id="btnTagFromFilename" class="rb-btn rb-btn-xs" title="Splits bestandsnaam automatisch in Artiest en Titel">Uit bestandsnaam</button>
+            <button type="button" id="btnTagSwap" class="rb-btn rb-btn-xs" title="Wissel Artiest en Titel om">Wissel Artiest &#8644; Titel</button>
+            <span id="tagParseHint" class="rb-tag-hint"></span>
+          </div>
+
+          <div class="rb-pref-divider rb-tag-divider"></div>
+
+          <div id="tagAudioMetaGrid" class="rb-tag-grid">
+            <div class="rb-tag-field">
+              <label for="tagAlbum">Album</label>
+              <input id="tagAlbum" class="rb-input" type="text" autocomplete="off" />
+            </div>
+            <div class="rb-tag-field">
+              <label for="tagGenre">Genre</label>
+              <input id="tagGenre" class="rb-input" type="text" autocomplete="off" placeholder="House, Hardstyle, Edit..." />
+            </div>
+            <div class="rb-tag-field">
+              <label for="tagBpm">BPM</label>
+              <input id="tagBpm" class="rb-input" type="text" autocomplete="off" placeholder="128" />
+            </div>
+            <div class="rb-tag-field">
+              <label for="tagKey">Key</label>
+              <input id="tagKey" class="rb-input" type="text" autocomplete="off" placeholder="Am / 8A" />
+            </div>
+            <div class="rb-tag-field">
+              <label for="tagYear">Jaar</label>
+              <input id="tagYear" class="rb-input" type="text" autocomplete="off" placeholder="2026" />
+            </div>
+            <div class="rb-tag-field">
+              <label for="tagComment">Opmerking</label>
+              <input id="tagComment" class="rb-input" type="text" autocomplete="off" />
+            </div>
+          </div>
+
+          <div id="tagRenameRow" class="rb-tag-rename-wrap">
+            <label class="rb-switch-row">
+              <input id="tagRenameFile" type="checkbox" class="rb-switch-input" />
+              <span class="rb-switch"></span>
+              <span>Bestandsnaam bijwerken naar <code>Artiest - Titel</code></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="rb-prefs-footer">
+          <span id="tagFormatHint" class="rb-prefs-brand">ID3v2.3 / Vorbis / MP4</span>
+          <div class="rb-prefs-footer-actions">
+            <button type="button" id="btnCancelTagModal" class="rb-btn">Annuleren</button>
+            <button type="submit" id="btnSaveTags" class="rb-btn rb-btn-blue">Opslaan</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Rekordbox-Style Missing File Recovery & Subitem Linking Modal -->
+  <div id="recoveryModal" class="rb-modal-backdrop hidden">
+    <div class="rb-rec-window">
+      <div class="rb-prefs-titlebar">
+        <span class="rb-prefs-title">Bestanden herstellen &amp; subitems koppelen</span>
+        <button type="button" id="btnCloseRecoveryModal" class="rb-prefs-close" title="Sluiten">&times;</button>
+      </div>
+
+      <div class="rb-rec-body">
+        <div class="rb-rec-header">
+          <div id="recTrackTitle" class="rb-rec-title">Laden...</div>
+          <div id="recTrackInfo" class="rb-rec-info"></div>
+        </div>
+
+        <div id="recCurrentWrap" class="rb-rec-section hidden">
+          <div class="rb-rec-section-title">Huidig gekoppelde subitems</div>
+          <div id="recCurrentList" class="rb-rec-current-list"></div>
+        </div>
+
+        <div class="rb-rec-section rb-rec-candidates-section">
+          <div class="rb-rec-filter-tabs" role="tablist" aria-label="Filter bestanden">
+            <button type="button" class="rb-rec-tab active" data-rec-filter="open">
+              Openstaand <span id="recCountOpen" class="rb-rec-tab-cnt">0</span>
+            </button>
+            <button type="button" class="rb-rec-tab" data-rec-filter="linked">
+              Al gekoppeld <span id="recCountLinked" class="rb-rec-tab-cnt">0</span>
+            </button>
+            <button type="button" class="rb-rec-tab" data-rec-filter="all">
+              Alle bestanden <span id="recCountAll" class="rb-rec-tab-cnt">0</span>
+            </button>
+          </div>
+
+          <div class="rb-rec-toolbar">
+            <div class="rb-search-wrap rb-rec-search-wrap">
+              <svg class="ic rb-search-ic" viewBox="0 0 16 16"><path fill="currentColor" d="M6.8 2a4.8 4.8 0 1 0 3.04 8.51l3.33 3.33 1.06-1.06-3.33-3.33A4.8 4.8 0 0 0 6.8 2Zm0 1.4a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8Z"/></svg>
+              <input id="recSearch" type="search" placeholder="Zoek in openstaande bestanden..." autocomplete="off" />
+            </div>
+
+            <button type="button" id="btnRecSelectVisible" class="rb-btn rb-btn-xs">Selecteer zichtbare</button>
+            <button type="button" id="btnRecClearSelection" class="rb-btn rb-btn-xs rb-btn-ghost">Wissen</button>
+            <button type="button" id="btnRecBrowse" class="rb-btn rb-btn-xs" title="Selecteer losse bestanden ergens op je PC">Bladeren op PC...</button>
+          </div>
+
+          <div id="recCandidatesList" class="rb-rec-list">
+            <div class="rb-empty-small">Bestanden op schijf scannen...</div>
+          </div>
+        </div>
+
+        <div class="rb-rec-options">
+          <label class="rb-switch-row">
+            <input id="recRemoveMissing" type="checkbox" class="rb-switch-input" checked />
+            <span class="rb-switch"></span>
+            <span>Ontbrekende / kapotte verwijzingen van deze track opruimen</span>
+          </label>
+          <label class="rb-switch-row">
+            <input id="recMoveExternal" type="checkbox" class="rb-switch-input" checked />
+            <span class="rb-switch"></span>
+            <span>Bestanden van buiten de muziekmap (Downloads / PC) verplaatsen naar muziekmap</span>
+          </label>
+        </div>
+
+        <div class="rb-prefs-footer">
+          <span id="recSelectedCount" class="rb-prefs-brand">0 bestanden geselecteerd</span>
+          <div class="rb-prefs-footer-actions">
+            <button type="button" id="btnCancelRecoveryModal" class="rb-btn">Annuleren</button>
+            <button type="button" id="btnSaveRecovery" class="rb-btn rb-btn-blue">Koppelen als subitems</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rekordbox-Style Row Right-Click Context Menu -->
+  <div id="rowContextMenu" class="rb-ctx-menu hidden" role="menu"></div>
+
+  <!-- Rekordbox-Style Column Header Right-Click Menu -->
+  <div id="colContextMenu" class="rb-col-menu hidden" role="menu"></div>
+
+  <script src="/static/app.js?v=19"></script>
+</body>
+</html>

@@ -1,0 +1,2601 @@
+:root {
+  --bg-black: #0a0a0a;
+  --bg-app: #111111;
+  --bg-pane: #161616;
+  --bg-bar: #1c1c1c;
+  --bg-header: #202020;
+  --bg-row-odd: #121212;
+  --bg-row-even: #171717;
+  --bg-row-hover: #21262e;
+  --bg-row-selected: #1b4978;
+  --bg-input: #080808;
+  --border: #2a2a2a;
+  --border-light: #383838;
+  --text: #e2e2e2;
+  --text-strong: #ffffff;
+  --text-muted: #8a8a8a;
+  --rb-blue: #0b75ff;
+  --rb-blue-hover: #2183ff;
+  --rb-green: #1ec922;
+  --rb-amber: #d98200;
+  --rb-red: #d9363e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-black);
+  color: var(--text);
+  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 12px;
+  line-height: 1.35;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: #6ab0ff;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+/* Thin pro-audio scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #101010;
+}
+::-webkit-scrollbar-thumb {
+  background: #333333;
+  border-radius: 0;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #4a4a4a;
+}
+
+.ic {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.rb-mono {
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- App Shell (100vh desktop frame) ---------- */
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  background: var(--bg-app);
+}
+
+/* ---------- Top Toolbar ---------- */
+
+.rb-topbar {
+  height: 36px;
+  min-height: 36px;
+  background: var(--bg-bar);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  gap: 8px;
+  user-select: none;
+}
+
+.rb-topbar-left,
+.rb-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rb-mode-tag {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-strong);
+  padding: 3px 7px;
+  background: #282828;
+  border: 1px solid #3c3c3c;
+  border-radius: 2px;
+}
+
+.rb-version {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rb-sep {
+  width: 1px;
+  height: 18px;
+  background: #333333;
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+.rb-inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.rb-inline-field input {
+  width: 54px;
+  height: 24px;
+  padding: 0 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-light);
+  border-radius: 2px;
+  color: var(--text-strong);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Rekordbox Flat Buttons ---------- */
+
+.rb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  background: #272727;
+  border: 1px solid #3c3c3c;
+  border-radius: 2px;
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.rb-btn:hover {
+  background: #333333;
+  color: var(--text-strong);
+  text-decoration: none;
+}
+
+.rb-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.rb-btn-blue {
+  background: var(--rb-blue);
+  border-color: #2885ff;
+  color: #ffffff;
+}
+
+.rb-btn-blue:hover {
+  background: var(--rb-blue-hover);
+  color: #ffffff;
+}
+
+.rb-btn-danger {
+  background: var(--rb-red);
+  border-color: #f05259;
+  color: #ffffff;
+}
+
+.rb-btn-green {
+  background: #178a1a;
+  border-color: #22b325;
+  color: #ffffff;
+}
+
+.rb-btn-ghost {
+  background: transparent;
+  border-color: #363636;
+  color: var(--text-muted);
+}
+
+.rb-btn-ghost:hover {
+  background: #252525;
+  color: var(--text);
+}
+
+.rb-btn-xs {
+  height: 21px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+
+.rb-icon-btn {
+  width: 26px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #252525;
+  border: 1px solid #3a3a3a;
+  border-radius: 2px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.rb-icon-btn:hover {
+  background: var(--rb-blue);
+  border-color: var(--rb-blue);
+  color: #ffffff;
+}
+
+.rb-text-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 2px 4px;
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-text-btn:hover {
+  color: var(--text-strong);
+  text-decoration: underline;
+}
+
+/* Inline topbar telemetry meters */
+.rb-meters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rb-meter em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--text);
+  margin-right: 2px;
+}
+
+.rb-meter-blue em { color: #4da3ff; }
+.rb-meter-green em { color: #3be03f; }
+.rb-meter-amber em { color: #f5a623; }
+
+/* ---------- Subbar (Watcher, Progress, Open Downloads) ---------- */
+
+.rb-subbar {
+  min-height: 32px;
+  background: #141414;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.rb-subbar-left,
+.rb-subbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.rb-led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #555555;
+  flex-shrink: 0;
+}
+
+.rb-led.online {
+  background: var(--rb-green);
+  box-shadow: 0 0 6px rgba(30, 201, 34, 0.75);
+}
+
+.rb-subbar-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.rb-subbar-muted {
+  font-size: 11px;
+  color: var(--text-muted);
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-status-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 2px;
+  background: #232323;
+  border: 1px solid #353535;
+  color: var(--text-muted);
+}
+
+.rb-status-tag.running {
+  background: rgba(11, 117, 255, 0.22);
+  border-color: var(--rb-blue);
+  color: #6eb3ff;
+}
+
+.rb-status-tag.error {
+  background: rgba(217, 54, 62, 0.22);
+  border-color: var(--rb-red);
+  color: #ff8a8f;
+}
+
+.rb-progress-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.rb-progress-track {
+  width: 110px;
+  height: 6px;
+  background: #080808;
+  border: 1px solid #333333;
+}
+
+.rb-progress-fill {
+  height: 100%;
+  background: var(--rb-blue);
+  transition: width 0.2s ease;
+}
+
+/* Open parallel downloads chips */
+.rb-open-strip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.rb-open-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 6px;
+  background: #17273b;
+  border: 1px solid var(--rb-blue);
+  border-radius: 2px;
+  color: #dcecff;
+  font-size: 11px;
+  max-width: 210px;
+}
+
+.rb-open-chip-link {
+  background: none;
+  border: none;
+  color: #dcecff;
+  font-size: 11px;
+  padding: 0;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 175px;
+  text-align: left;
+}
+
+.rb-open-chip-link:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+.rb-open-chip .btn-remove-open {
+  background: none;
+  border: none;
+  color: #8cbef5;
+  cursor: pointer;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.rb-open-chip .btn-remove-open:hover {
+  color: #ff6b6b;
+}
+
+/* Collapsible Log Drawer */
+.rb-log-drawer {
+  background: #0b0b0b;
+  border-bottom: 1px solid var(--border);
+  max-height: 130px;
+  overflow-y: auto;
+  padding: 6px 12px;
+  font-family: Consolas, monospace;
+  font-size: 11px;
+}
+
+.log-line { margin-bottom: 2px; color: #b5b5b5; }
+.log-line.warn { color: #f5a623; }
+.log-line.error { color: #ff6b72; }
+.log-time { color: #5f5f5f; margin-right: 6px; }
+
+/* Unmatched Downloads Bar */
+.rb-active-dl-bar {
+  background: #101926;
+  border-bottom: 1px solid #1f3c63;
+  padding: 6px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rb-active-dl-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.rb-led-blue {
+  background: var(--rb-blue);
+  box-shadow: 0 0 6px var(--rb-blue);
+}
+
+.rb-active-dl-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #7eb8ff;
+}
+
+.rb-active-dl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rb-active-dl-item {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 180px 145px;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  color: #e2ecfa;
+}
+
+.rb-active-dl-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.rb-active-dl-track {
+  height: 6px;
+  background: #0a0f17;
+  border: 1px solid #284163;
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.rb-active-dl-fill {
+  height: 100%;
+  background: var(--rb-blue);
+  transition: width 0.3s ease;
+}
+
+.rb-active-dl-fill.is-indeterminate {
+  width: 35% !important;
+  animation: rbDlPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes rbDlPulse {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+.rb-active-dl-meta {
+  text-align: right;
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 11px;
+  color: #9dc2f0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Unmatched Downloads Bar */
+.rb-unmatched-bar {
+  background: #1c1910;
+  border-bottom: 1px solid #594414;
+  padding: 5px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.rb-unmatched-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f5b942;
+}
+
+.rb-unmatched-items {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.unmatched-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #141414;
+  border: 1px solid #3c3c3c;
+  padding: 2px 6px;
+  border-radius: 2px;
+  font-size: 11px;
+}
+
+/* ---------- Rekordbox Audio Preview Deck ---------- */
+
+.rb-deck {
+  height: 46px;
+  min-height: 46px;
+  background: #121212;
+  border-bottom: 1px solid var(--border);
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  user-select: none;
+}
+
+.rb-deck-transport {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.rb-transport-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #1f1f1f;
+  border: 1px solid #3c3c3c;
+  color: #dcdcdc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.rb-transport-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.rb-transport-btn:hover:not(:disabled) {
+  border-color: #666666;
+  background: #2b2b2b;
+  color: #ffffff;
+}
+
+.rb-transport-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.rb-play-btn.is-playing {
+  background: var(--rb-blue);
+  border-color: #3a91ff;
+  color: #ffffff;
+  box-shadow: 0 0 10px rgba(11, 117, 255, 0.45);
+}
+
+.rb-deck-info {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 270px;
+  min-width: 180px;
+  flex-shrink: 0;
+}
+
+.rb-deck-art {
+  width: 30px;
+  height: 30px;
+  background: #1e1e1e;
+  border: 1px solid #323232;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: #777777;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.rb-deck-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.rb-deck-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.rb-deck-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rb-deck-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #ececec;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-deck-artist {
+  font-size: 11px;
+  color: #848484;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-deck-timeline {
+  flex: 1;
+  min-width: 160px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.rb-deck-time {
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 11px;
+  color: #a8a8a8;
+  font-variant-numeric: tabular-nums;
+  width: 40px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.rb-seek-slider,
+.rb-vol-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: #2b2b2b;
+  outline: none;
+  cursor: pointer;
+}
+
+.rb-seek-slider {
+  flex: 1;
+  height: 6px;
+  border-radius: 1px;
+  border: 1px solid #363636;
+}
+
+.rb-seek-slider:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.rb-seek-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 14px;
+  border-radius: 2px;
+  background: #ffffff;
+  border: 1px solid var(--rb-blue);
+  cursor: ew-resize;
+}
+
+.rb-deck-volume {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.rb-vol-btn {
+  background: transparent;
+  border: none;
+  color: #9e9e9e;
+  cursor: pointer;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.rb-vol-btn:hover {
+  color: #ffffff;
+}
+
+.rb-vol-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.rb-vol-slider {
+  width: 72px;
+  height: 4px;
+  border-radius: 1px;
+}
+
+.rb-vol-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #d8d8d8;
+  cursor: pointer;
+}
+
+/* ---------- Main Rekordbox Split Workspace ---------- */
+
+.rb-workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  background: var(--bg-app);
+}
+
+/* Far-left narrow icon rail */
+.rb-rail {
+  width: 34px;
+  min-width: 34px;
+  background: #131313;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 0;
+  gap: 4px;
+}
+
+.rb-rail-btn {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  color: #7c7c7c;
+  cursor: pointer;
+}
+
+.rb-rail-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.rb-rail-btn:hover {
+  color: var(--text-strong);
+  background: #222222;
+}
+
+.rb-rail-btn.active {
+  background: var(--rb-blue);
+  color: #ffffff;
+}
+
+/* Left Domain Tree Sidebar */
+.rb-sidebar {
+  width: 225px;
+  min-width: 190px;
+  background: var(--bg-pane);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.rb-pane-header {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  background: var(--bg-header);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: #bcbcbc;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  user-select: none;
+}
+
+.rb-pane-header-split {
+  justify-content: space-between;
+}
+
+.rb-pane-add-btn {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #2b2b2b;
+  border: 1px solid #404040;
+  border-radius: 2px;
+  color: #e0e0e0;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+
+.rb-pane-add-btn:hover {
+  background: var(--rb-blue);
+  border-color: var(--rb-blue);
+  color: #ffffff;
+}
+
+.rb-collection-nav {
+  border-bottom: 1px solid var(--border);
+  padding: 2px 0;
+}
+
+.rb-tree-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.rb-new-playlist-form {
+  display: flex;
+  gap: 4px;
+  padding: 6px 8px;
+  background: #121212;
+  border-bottom: 1px solid var(--border);
+}
+
+.rb-new-playlist-form input {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--rb-blue);
+  border-radius: 2px;
+  color: #ffffff;
+  font-size: 11.5px;
+  outline: none;
+}
+
+.playlist-row {
+  position: relative;
+}
+
+.playlist-row.drag-over,
+#btnImportList.drag-over {
+  background: rgba(11, 117, 255, 0.32) !important;
+  outline: 1px dashed #6eb3ff;
+  outline-offset: -1px;
+  color: #ffffff;
+}
+
+.playlist-row-actions {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+}
+
+.playlist-row:hover .playlist-row-actions {
+  display: inline-flex;
+}
+
+.playlist-mini-btn {
+  background: transparent;
+  border: none;
+  color: #9e9e9e;
+  cursor: pointer;
+  padding: 0 3px;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.domain-item.active .playlist-mini-btn {
+  color: #d6e9ff;
+}
+
+.playlist-mini-btn:hover {
+  color: #ffffff;
+}
+
+.rb-tree {
+  flex: 1;
+  overflow-y: auto;
+  padding: 2px 0;
+}
+
+.domain-item {
+  width: 100%;
+  height: 25px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  color: #cccccc;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.domain-item:hover {
+  background: #22262c;
+  color: #ffffff;
+}
+
+.domain-item.active {
+  background: var(--rb-blue);
+  color: #ffffff;
+}
+
+.domain-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.domain-counts {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.domain-new-cnt {
+  color: #5ca9ff;
+  font-weight: 600;
+}
+
+.domain-item.active .domain-new-cnt,
+.domain-item.active .domain-tot-cnt {
+  color: #ffffff;
+}
+
+.domain-tot-cnt {
+  color: #7e7e7e;
+}
+
+.rb-empty-small {
+  padding: 14px 10px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+/* ---------- Right Collection Browser & Table ---------- */
+
+.rb-browser {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-app);
+}
+
+.rb-browser-bar {
+  height: 30px;
+  min-height: 30px;
+  background: var(--bg-header);
+  border-bottom: 1px solid var(--border);
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rb-browser-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #d6d6d6;
+  white-space: nowrap;
+}
+
+.rb-filter-chip {
+  font-size: 11px;
+  font-weight: 400;
+  color: #6ab0ff;
+}
+
+.rb-browser-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rb-select {
+  height: 22px;
+  padding: 0 6px;
+  background: #141414;
+  border: 1px solid #353535;
+  border-radius: 2px;
+  color: var(--text);
+  font-size: 11.5px;
+  outline: none;
+}
+
+.rb-select:focus {
+  border-color: var(--rb-blue);
+}
+
+/* Rekordbox-style Compact Multi-Select Filter Dropdowns */
+.rb-ms {
+  position: relative;
+  display: inline-block;
+}
+
+.rb-ms-trigger {
+  height: 22px;
+  padding: 0 20px 0 7px;
+  background: #141414;
+  border: 1px solid #353535;
+  border-radius: 2px;
+  color: var(--text);
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 175px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  position: relative;
+}
+
+.rb-ms-trigger::after {
+  content: "";
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  margin-top: -2px;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  border-top: 4px solid #8c8c8c;
+}
+
+.rb-ms-trigger:hover {
+  border-color: #4f4f4f;
+  color: #ffffff;
+}
+
+.rb-ms-trigger.has-selection {
+  border-color: var(--rb-blue);
+  background: #12263f;
+  color: #d6e9ff;
+}
+
+.rb-ms-menu {
+  position: absolute;
+  top: 25px;
+  left: 0;
+  min-width: 195px;
+  max-height: 260px;
+  overflow-y: auto;
+  background: #181818;
+  border: 1px solid #3c3c3c;
+  border-radius: 2px;
+  z-index: 90;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72);
+  padding: 4px 0;
+}
+
+.rb-ms-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 3px 8px 5px;
+  border-bottom: 1px solid #2a2a2a;
+  margin-bottom: 3px;
+  font-size: 10.5px;
+  color: #8a8a8a;
+}
+
+.rb-ms-clear {
+  background: none;
+  border: none;
+  color: #5ca9ff;
+  font-size: 10.5px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.rb-ms-clear:hover {
+  text-decoration: underline;
+}
+
+.rb-ms-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 9px;
+  cursor: pointer;
+  font-size: 11.5px;
+  color: #d4d4d4;
+  user-select: none;
+}
+
+.rb-ms-option:hover {
+  background: #252b34;
+  color: #ffffff;
+}
+
+.rb-ms-option-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rb-ms-option input {
+  accent-color: var(--rb-blue);
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.rb-ms-option-cnt {
+  color: #777777;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rb-check-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: #bdbdbd;
+  cursor: pointer;
+  user-select: none;
+  padding: 0 4px;
+}
+
+.rb-check-inline input {
+  accent-color: var(--rb-blue);
+  margin: 0;
+}
+
+/* Pure-black Rekordbox Search Input */
+.rb-search-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.rb-search-ic {
+  position: absolute;
+  left: 6px;
+  color: #666666;
+  pointer-events: none;
+}
+
+.rb-search-wrap input {
+  width: 210px;
+  height: 22px;
+  padding: 0 8px 0 22px;
+  background: var(--bg-input);
+  border: 1px solid #333333;
+  border-radius: 2px;
+  color: var(--text-strong);
+  font-size: 11.5px;
+  outline: none;
+}
+
+.rb-search-wrap input:focus {
+  border-color: var(--rb-blue);
+}
+
+/* Dense Data Table */
+.rb-table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--bg-row-odd);
+}
+
+.rb-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12px;
+}
+
+.rb-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 24px;
+  background: #1d1d1d;
+  border-bottom: 1px solid #323232;
+  border-right: 1px solid #282828;
+  padding: 0 10px 0 8px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 500;
+  color: #a6a6a6;
+  user-select: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rb-table thead th:hover {
+  background: #242424;
+  color: #dcdcdc;
+}
+
+.rb-col-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 8;
+}
+
+.rb-col-resizer:hover,
+.rb-col-resizer.is-resizing {
+  background: var(--rb-blue);
+}
+
+body.is-col-resizing,
+body.is-col-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+.rb-table tbody tr {
+  height: 32px;
+  background: var(--bg-row-odd);
+  border-bottom: 1px solid #1d1d1d;
+}
+
+.rb-table tbody tr:nth-child(even) {
+  background: var(--bg-row-even);
+}
+
+.rb-table tbody tr:hover {
+  background: var(--bg-row-hover);
+}
+
+.rb-table tbody tr.is-selected {
+  background: var(--bg-row-selected) !important;
+  color: #ffffff;
+}
+
+.rb-table tbody tr.is-open-row {
+  box-shadow: inset 3px 0 0 var(--rb-blue);
+}
+
+.rb-table td {
+  padding: 2px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.col-idx { text-align: right !important; color: #767676; font-variant-numeric: tabular-nums; }
+.col-play { padding: 2px 2px !important; text-align: center !important; }
+.col-art { padding: 2px 4px !important; }
+.col-title { }
+.col-artist { color: #b5b5b5; }
+.rb-table tbody td.col-artist.artist-editable {
+  cursor: pointer;
+  transition: color 0.1s ease;
+}
+.rb-table tbody td.col-artist.artist-editable:hover {
+  color: #7eb8ff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.col-playlist { }
+.col-date { color: #8c8c8c; font-size: 11px; font-variant-numeric: tabular-nums; }
+.col-gate { }
+.col-status { }
+.col-del { padding: 2px 4px !important; text-align: center !important; }
+
+.rb-del-btn,
+.rb-restore-btn {
+  width: 21px;
+  height: 21px;
+  border-radius: 2px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #6f6f6f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.rb-del-btn svg,
+.rb-restore-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+.rb-del-btn:hover {
+  background: rgba(217, 54, 62, 0.22);
+  border-color: var(--rb-red);
+  color: #ff7a80;
+}
+
+.rb-restore-btn {
+  color: #7eb8ff;
+  border-color: #2f5580;
+  background: #132235;
+}
+
+.rb-restore-btn:hover {
+  background: var(--rb-blue);
+  border-color: var(--rb-blue);
+  color: #ffffff;
+}
+
+/* Darkened inactive state for deleted / archived tracks and subitems */
+.rb-table tbody tr.is-deleted,
+.rb-table tbody tr.rb-subrow.is-deleted {
+  background: #0a0a0c !important;
+  opacity: 0.42;
+  transition: opacity 0.12s ease;
+}
+
+.rb-table tbody tr.is-deleted:hover,
+.rb-table tbody tr.rb-subrow.is-deleted:hover {
+  opacity: 0.72;
+}
+
+.rb-table tbody tr.is-deleted .rb-title-link,
+.rb-table tbody tr.rb-subrow.is-deleted .rb-sub-title {
+  text-decoration: line-through;
+  color: #7a7a7a;
+}
+
+.rb-table tbody tr.is-deleted .rb-art-thumb {
+  filter: grayscale(100%) brightness(0.65);
+}
+
+.status-select.status-verwijderd {
+  background: #1c1214;
+  border-color: #5c262a;
+  color: #b5777b;
+}
+
+.rb-sub-archived {
+  color: #8c6a6d;
+  font-size: 10.5px;
+}
+
+.rb-row-play-btn {
+  width: 21px;
+  height: 21px;
+  border-radius: 2px;
+  border: 1px solid #353535;
+  background: #1f1f1f;
+  color: #cfcfcf;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.rb-row-play-btn:hover {
+  background: var(--rb-blue);
+  border-color: var(--rb-blue);
+  color: #ffffff;
+}
+
+.rb-row-play-btn.is-playing {
+  background: var(--rb-blue);
+  border-color: #4697ff;
+  color: #ffffff;
+}
+
+.playlist-select {
+  width: 100%;
+  height: 21px;
+  padding: 0 4px;
+  background: #141414;
+  border: 1px solid #303030;
+  border-radius: 2px;
+  color: #c8c8c8;
+  font-size: 11px;
+  outline: none;
+  cursor: pointer;
+}
+
+.playlist-select.has-playlist {
+  border-color: #2f5c8f;
+  background: #142233;
+  color: #cde3ff;
+}
+
+.rb-table tbody tr[draggable="true"] {
+  cursor: grab;
+}
+
+.rb-table tbody tr.is-dragging {
+  opacity: 0.45;
+}
+
+/* Expandable subitem rows for multi-file downloads / zip packs */
+.rb-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 17px;
+  padding: 0 5px;
+  margin-right: 6px;
+  background: #232a35;
+  border: 1px solid #354761;
+  border-radius: 2px;
+  color: #8cc4ff;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.rb-expand-btn:hover,
+.rb-expand-btn.is-expanded {
+  background: var(--rb-blue);
+  border-color: var(--rb-blue);
+  color: #ffffff;
+}
+
+.rb-table tbody tr.rb-subrow {
+  height: 27px;
+  background: #0e1014 !important;
+  border-bottom: 1px solid #181c22;
+}
+
+.rb-table tbody tr.rb-subrow:hover {
+  background: #171d26 !important;
+}
+
+.rb-sub-tree {
+  color: #466080;
+  font-family: Consolas, monospace;
+  font-size: 12px;
+  text-align: right !important;
+}
+
+.rb-ext-badge {
+  display: inline-block;
+  padding: 1px 4px;
+  border-radius: 2px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: #242424;
+  border: 1px solid #363636;
+  color: #b0b0b0;
+}
+
+.rb-ext-badge.ext-wav,
+.rb-ext-badge.ext-aiff,
+.rb-ext-badge.ext-aif {
+  background: #103812;
+  border-color: #1ec922;
+  color: #6df571;
+}
+
+.rb-ext-badge.ext-flac,
+.rb-ext-badge.ext-alac {
+  background: #102e38;
+  border-color: #20b4d4;
+  color: #7ee3f7;
+}
+
+.rb-sub-title {
+  color: #cfd8e3;
+  font-size: 11.5px;
+}
+
+.rb-sub-zip {
+  color: #6e7b8b;
+  font-size: 10.5px;
+}
+
+.rb-sub-ok {
+  color: #3be03f;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.rb-sub-missing {
+  color: #d98200;
+  font-size: 10.5px;
+}
+
+.rb-missing-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 6px;
+  margin-right: 6px;
+  background: #33230a;
+  border: 1px solid #b87314;
+  border-radius: 2px;
+  color: #ffbe55;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.rb-missing-btn:hover {
+  background: #d98200;
+  border-color: #ffae33;
+  color: #111111;
+}
+
+.rb-gate-btn {
+  max-width: 122px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  justify-content: flex-start;
+}
+
+.rb-gate-btn.type-gate { border-left: 2px solid var(--rb-blue); }
+.rb-gate-btn.type-winkel { border-left: 2px solid var(--rb-amber); }
+.rb-gate-btn.type-direct_audio,
+.rb-gate-btn.type-sc_direct { border-left: 2px solid var(--rb-green); }
+
+.rb-art-thumb {
+  width: 24px;
+  height: 24px;
+  object-fit: cover;
+  display: block;
+  background: #222222;
+  border: 1px solid #2e2e2e;
+}
+
+.rb-art-placeholder {
+  width: 24px;
+  height: 24px;
+  background: #222222;
+  border: 1px solid #2e2e2e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  color: #777777;
+  font-weight: 700;
+}
+
+.rb-title-link {
+  color: #eaeaea;
+  font-weight: 500;
+}
+
+.rb-table tbody tr.is-selected .rb-title-link,
+.rb-table tbody tr.is-selected .col-artist,
+.rb-table tbody tr.is-selected .col-idx {
+  color: #ffffff;
+}
+
+.rb-file-ok {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rb-green);
+  margin-right: 5px;
+  vertical-align: middle;
+}
+
+/* Flat Rekordbox Key-style domain/status tags */
+.rb-domain-tag {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 2px;
+  font-size: 11px;
+  background: #252525;
+  border: 1px solid #353535;
+  color: #d0d0d0;
+}
+
+.rb-domain-tag.type-gate { border-left: 2px solid var(--rb-blue); }
+.rb-domain-tag.type-winkel { border-left: 2px solid var(--rb-amber); }
+.rb-domain-tag.type-direct_audio,
+.rb-domain-tag.type-sc_direct { border-left: 2px solid var(--rb-green); }
+
+.rb-url-cell {
+  color: #7d96b3;
+  font-size: 11px;
+}
+
+/* Status select styled like Rekordbox bright Key cells */
+.status-select {
+  width: 100%;
+  height: 21px;
+  padding: 0 4px;
+  border-radius: 2px;
+  border: 1px solid #333333;
+  background: #1b1b1b;
+  color: #cccccc;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+}
+
+.status-select.status-nieuw {
+  background: #0d3a73;
+  border-color: var(--rb-blue);
+  color: #d6e9ff;
+}
+
+.status-select.status-gedownload {
+  background: #169c1a;
+  border-color: #20d424;
+  color: #ffffff;
+}
+
+.status-select.status-betaald {
+  background: #995c00;
+  border-color: #d98200;
+  color: #fff3d6;
+}
+
+.status-select.status-overgeslagen,
+.status-select.status-geen_link {
+  background: #242424;
+  border-color: #363636;
+  color: #888888;
+}
+
+.rb-empty-cell {
+  text-align: center;
+  padding: 40px 16px !important;
+  color: var(--text-muted);
+}
+
+/* ---------- Rekordbox-Style Preferences Modal (Screenshot 1) ---------- */
+
+.rb-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.rb-prefs-window {
+  width: 720px;
+  max-width: 95vw;
+  height: 540px;
+  max-height: 90vh;
+  background: #151515;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.75);
+}
+
+.rb-prefs-titlebar {
+  height: 30px;
+  min-height: 30px;
+  background: #292929;
+  border-bottom: 1px solid #101010;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  user-select: none;
+}
+
+.rb-prefs-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #d2d2d2;
+}
+
+.rb-prefs-close {
+  position: absolute;
+  right: 8px;
+  background: none;
+  border: none;
+  color: #999999;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+.rb-prefs-close:hover {
+  color: #ffffff;
+}
+
+.rb-prefs-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.rb-prefs-nav {
+  width: 175px;
+  min-width: 175px;
+  background: #1a1a1a;
+  border-right: 1px solid #2b2b2b;
+  padding: 10px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rb-prefs-nav-item {
+  height: 32px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+  border: none;
+  color: #a6a6a6;
+  font-size: 12.5px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.rb-prefs-nav-item:hover {
+  background: #252525;
+  color: #e8e8e8;
+}
+
+.rb-prefs-nav-item.active {
+  background: var(--rb-blue);
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.rb-prefs-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: #141414;
+}
+
+.rb-pref-pane {
+  display: none;
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px;
+}
+
+.rb-pref-pane.active {
+  display: block;
+}
+
+.rb-pref-group {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.rb-pref-group h4 {
+  margin: 0 0 2px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #f0f0f0;
+}
+
+.rb-pref-divider {
+  height: 1px;
+  background: #262626;
+  margin: 16px 0;
+}
+
+.rb-pref-row-field {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  align-items: center;
+  gap: 12px;
+}
+
+.rb-pref-row-field label {
+  font-size: 12px;
+  color: #b4b4b4;
+}
+
+.rb-input {
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  background: var(--bg-input);
+  border: 1px solid #303030;
+  border-radius: 2px;
+  color: #ececec;
+  font-size: 12px;
+  outline: none;
+}
+
+.rb-input:focus {
+  border-color: var(--rb-blue);
+}
+
+.rb-input-sm {
+  width: 100px;
+}
+
+.rb-select-dark {
+  height: 26px;
+  width: 100%;
+  background: var(--bg-input);
+  border-color: #303030;
+}
+
+/* Exact Rekordbox / macOS Blue Pill Toggle Switches */
+.rb-switch-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 12.5px;
+  color: #d6d6d6;
+}
+
+.rb-switch-input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.rb-switch {
+  width: 32px;
+  height: 17px;
+  border-radius: 999px;
+  background: #474747;
+  position: relative;
+  flex-shrink: 0;
+  transition: background 0.15s ease;
+}
+
+.rb-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #e8e8e8;
+  transition: transform 0.15s ease;
+}
+
+.rb-switch-input:checked + .rb-switch {
+  background: var(--rb-blue);
+}
+
+.rb-switch-input:checked + .rb-switch::after {
+  transform: translateX(15px);
+  background: #ffffff;
+}
+
+.rb-code-box {
+  background: var(--bg-input);
+  border: 1px solid #2e2e2e;
+  padding: 8px 10px;
+  font-family: Consolas, monospace;
+  font-size: 11.5px;
+  color: #9ecaff;
+  user-select: all;
+  word-break: break-all;
+}
+
+.rb-pref-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.rb-pref-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.rb-prefs-footer {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-top: 1px solid #262626;
+  background: #181818;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rb-prefs-brand {
+  font-size: 11px;
+  color: #7c7c7c;
+  letter-spacing: 0.03em;
+  user-select: none;
+}
+
+.rb-prefs-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Rekordbox-Style ID3 Tag Editor Modal ---------- */
+
+.rb-tag-window {
+  width: 540px;
+  max-width: 95vw;
+  max-height: 90vh;
+  background: #151515;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.78);
+}
+
+.rb-tag-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #141414;
+}
+
+.rb-tag-filebar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  background: #1a1a1a;
+  border-bottom: 1px solid #262626;
+}
+
+.rb-tag-filemeta {
+  min-width: 0;
+  flex: 1;
+}
+
+.rb-tag-filename {
+  font-size: 12px;
+  font-weight: 600;
+  color: #eaeaea;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-tag-notice {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #8c8c8c;
+  line-height: 1.35;
+}
+
+.rb-tag-notice.is-warn {
+  color: #e0a84b;
+}
+
+.rb-tag-fields {
+  padding: 16px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rb-tag-row {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
+.rb-tag-row label,
+.rb-tag-field label {
+  font-size: 11.5px;
+  color: #a8a8a8;
+}
+
+.rb-tag-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 84px;
+  flex-wrap: wrap;
+}
+
+.rb-tag-hint {
+  font-size: 11px;
+  color: #7c7c7c;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 240px;
+}
+
+.rb-tag-divider {
+  margin: 6px 0;
+}
+
+.rb-tag-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+}
+
+.rb-tag-grid.is-disabled {
+  opacity: 0.42;
+}
+
+.rb-tag-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rb-tag-rename-wrap {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid #242424;
+}
+
+.rb-tag-rename-wrap code {
+  font-family: Consolas, monospace;
+  font-size: 11px;
+  color: #8ec3ff;
+  background: #1c222b;
+  padding: 1px 4px;
+  border-radius: 2px;
+}
+
+/* ---------- Toasts ---------- */
+
+.toast-container {
+  position: fixed;
+  bottom: 14px;
+  right: 14px;
+  z-index: 1500;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 360px;
+}
+
+.toast {
+  background: #1f1f1f;
+  border: 1px solid #3a3a3a;
+  border-left: 3px solid var(--rb-blue);
+  color: #ededed;
+  padding: 8px 12px;
+  border-radius: 2px;
+  font-size: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+}
+
+.toast.success { border-left-color: var(--rb-green); }
+.toast.error { border-left-color: var(--rb-red); }
+
+/* ---------- Rekordbox-Style Row Right-Click Context Menu ---------- */
+
+.rb-ctx-menu {
+  position: fixed;
+  z-index: 1600;
+  min-width: 215px;
+  padding: 4px 0;
+  background: #1b1b1b;
+  border: 1px solid #3c3c3c;
+  border-radius: 3px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.78);
+  user-select: none;
+}
+
+.rb-ctx-item {
+  width: 100%;
+  height: 27px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: transparent;
+  border: none;
+  color: #dcdcdc;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rb-ctx-item svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  color: #969696;
+}
+
+.rb-ctx-item:hover:not(:disabled) {
+  background: var(--rb-blue);
+  color: #ffffff;
+}
+
+.rb-ctx-item:hover:not(:disabled) svg {
+  color: #ffffff;
+}
+
+.rb-ctx-item:disabled {
+  color: #5e5e5e;
+  cursor: not-allowed;
+}
+
+.rb-ctx-item:disabled svg {
+  color: #4f4f4f;
+}
+
+.rb-ctx-item.is-danger:hover:not(:disabled) {
+  background: #b82d35;
+  color: #ffffff;
+}
+
+.rb-ctx-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: #2c2c2c;
+}
+
+/* ---------- Rekordbox-Style Column Header Right-Click Menu ---------- */
+
+.rb-col-menu {
+  position: fixed;
+  z-index: 1650;
+  width: 265px;
+  padding: 5px 0;
+  background: #1b1b1b;
+  border: 1px solid #3c3c3c;
+  border-radius: 3px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.82);
+  user-select: none;
+}
+
+.rb-col-menu-header {
+  padding: 4px 11px 6px;
+  border-bottom: 1px solid #2b2b2b;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #8cc4ff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-col-menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  color: #dcdcdc;
+}
+
+.rb-col-menu-row:hover {
+  background: #252b34;
+}
+
+.rb-col-menu-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.rb-col-menu-check input {
+  accent-color: var(--rb-blue);
+  margin: 0;
+}
+
+.rb-col-menu-width {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.rb-col-menu-width input {
+  width: 48px;
+  height: 20px;
+  padding: 0 4px;
+  background: #0e0e0e;
+  border: 1px solid #343434;
+  border-radius: 2px;
+  color: #e4e4e4;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  outline: none;
+}
+
+.rb-col-menu-width input:focus {
+  border-color: var(--rb-blue);
+}
+
+.rb-col-menu-width input:disabled {
+  opacity: 0.35;
+}
+
+.rb-col-menu-width span {
+  font-size: 10px;
+  color: #777777;
+}
+
+/* ---------- Rekordbox-Style Missing File Recovery Modal ---------- */
+
+.rb-rec-window {
+  width: 740px;
+  max-width: 96vw;
+  height: 600px;
+  max-height: 90vh;
+  background: #151515;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.8);
+}
+
+.rb-rec-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #141414;
+}
+
+.rb-rec-header {
+  padding: 10px 16px;
+  background: #1a1a1a;
+  border-bottom: 1px solid #262626;
+}
+
+.rb-rec-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f0f0f0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-rec-info {
+  margin-top: 3px;
+  font-size: 11px;
+  color: #d89b38;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-rec-section {
+  padding: 10px 16px 0;
+}
+
+.rb-rec-section-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #9e9e9e;
+  margin-bottom: 6px;
+}
+
+.rb-rec-current-list {
+  max-height: 96px;
+  overflow-y: auto;
+  border: 1px solid #282828;
+  background: #0e1014;
+  border-radius: 2px;
+  margin-bottom: 4px;
+}
+
+.rb-rec-current-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border-bottom: 1px solid #1b1e24;
+  font-size: 11.5px;
+}
+
+.rb-rec-current-item:last-child {
+  border-bottom: none;
+}
+
+.rb-rec-current-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.rb-rec-current-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #d8d8d8;
+}
+
+.rb-rec-candidates-section {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 10px;
+}
+
+.rb-rec-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.rb-rec-filter-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 8px;
+  background: #0d0d0d;
+  border: 1px solid #2b2b2b;
+  border-radius: 2px;
+  padding: 2px;
+  align-self: flex-start;
+}
+
+.rb-rec-tab {
+  height: 22px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  border-radius: 2px;
+  color: #9e9e9e;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.rb-rec-tab:hover {
+  color: #e6e6e6;
+  background: #1f1f1f;
+}
+
+.rb-rec-tab.active {
+  background: var(--rb-blue);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.rb-rec-tab-cnt {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  color: inherit;
+}
+
+.rb-rec-badge-this {
+  padding: 1px 5px;
+  border-radius: 2px;
+  font-size: 9.5px;
+  font-weight: 600;
+  background: #103812;
+  border: 1px solid #1ec922;
+  color: #6df571;
+  flex-shrink: 0;
+}
+
+.rb-rec-badge-other {
+  padding: 1px 5px;
+  border-radius: 2px;
+  font-size: 9.5px;
+  background: #2a2216;
+  border: 1px solid #6b522a;
+  color: #d6aa63;
+  flex-shrink: 0;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-rec-row.is-linked-this {
+  opacity: 0.58;
+  cursor: default;
+}
+
+.rb-rec-search-wrap {
+  flex: 1;
+  min-width: 190px;
+}
+
+.rb-rec-search-wrap input {
+  width: 100%;
+}
+
+.rb-rec-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: #0c0d10;
+  border: 1px solid #2a2a2a;
+  border-radius: 2px;
+}
+
+.rb-rec-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  border-bottom: 1px solid #181a1f;
+  cursor: pointer;
+  font-size: 11.5px;
+  color: #d6d6d6;
+}
+
+.rb-rec-row:hover {
+  background: #1a222d;
+}
+
+.rb-rec-row.is-checked {
+  background: #122844;
+  color: #ffffff;
+}
+
+.rb-rec-row input[type="checkbox"] {
+  accent-color: var(--rb-blue);
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.rb-rec-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-rec-badge-match {
+  padding: 1px 5px;
+  border-radius: 2px;
+  font-size: 9.5px;
+  font-weight: 700;
+  background: #0e386e;
+  border: 1px solid var(--rb-blue);
+  color: #8cc4ff;
+  flex-shrink: 0;
+}
+
+.rb-rec-badge-loc {
+  padding: 1px 5px;
+  border-radius: 2px;
+  font-size: 10px;
+  background: #202020;
+  border: 1px solid #323232;
+  color: #9e9e9e;
+  flex-shrink: 0;
+}
+
+.rb-rec-size {
+  width: 52px;
+  text-align: right;
+  font-size: 10.5px;
+  color: #7d7d7d;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.rb-rec-options {
+  padding: 8px 16px 10px;
+  border-top: 1px solid #242424;
+  background: #161616;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.rb-rec-options .rb-switch-row {
+  font-size: 11.5px;
+}
+
+.hidden {
+  display: none !important;
+}
