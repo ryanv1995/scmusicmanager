@@ -1172,6 +1172,58 @@ def test_cross_tab_mismatch_guard() -> None:
             db.DB_PATH, db.DATA_DIR, db.DEFAULT_MUSIC_DIR = orig_db, orig_data, orig_music
 
 
+def test_github_update_checker() -> None:
+    import app.main as main_mod
+
+    assert main_mod._normalize_github_repo("https://github.com/ryanv1995/scmusicmanager") == "ryanv1995/scmusicmanager"
+    assert main_mod._normalize_github_repo("ryanv1995/scmusicmanager") == "ryanv1995/scmusicmanager"
+    assert main_mod._parse_semver("v0.4.0") > main_mod._parse_semver("0.3.0")
+    assert main_mod._parse_semver("v0.3.0") == main_mod._parse_semver("0.3.0")
+
+    class _FakeResp:
+        def __init__(self, status_code: int, payload: dict):
+            self.status_code = status_code
+            self._payload = payload
+
+        def json(self) -> dict:
+            return self._payload
+
+    orig_get = main_mod.httpx.get
+    try:
+        with TestClient(app) as client:
+            main_mod.httpx.get = lambda *a, **kw: _FakeResp(
+                200,
+                {
+                    "tag_name": "v9.9.9",
+                    "name": "SC Music Manager v9.9.9",
+                    "html_url": "https://github.com/ryanv1995/scmusicmanager/releases/tag/v9.9.9",
+                    "published_at": "2027-01-01T00:00:00Z",
+                    "body": "Nieuwe release!",
+                },
+            )
+            r_new = client.get("/api/updates/check?force=true")
+            assert r_new.status_code == 200
+            d_new = r_new.json()
+            assert d_new["ok"] is True
+            assert d_new["update_available"] is True
+            assert d_new["latest_version"] == "9.9.9"
+
+            main_mod.httpx.get = lambda *a, **kw: _FakeResp(
+                200,
+                {
+                    "tag_name": f"v{main_mod.APP_VERSION}",
+                    "name": f"SC Music Manager v{main_mod.APP_VERSION}",
+                    "html_url": f"https://github.com/ryanv1995/scmusicmanager/releases/tag/v{main_mod.APP_VERSION}",
+                },
+            )
+            r_same = client.get("/api/updates/check?force=true")
+            assert r_same.status_code == 200
+            assert r_same.json()["update_available"] is False
+    finally:
+        main_mod.httpx.get = orig_get
+        main_mod._UPDATE_CACHE["result"] = None
+
+
 if __name__ == "__main__":
     test_url_parsing_and_domains()
     test_db_organizer_and_api()
@@ -1188,4 +1240,5 @@ if __name__ == "__main__":
     test_reveal_in_explorer_endpoints()
     test_missing_file_recovery_and_subitem_linking()
     test_cross_tab_mismatch_guard()
+    test_github_update_checker()
     print("Alle tests geslaagd!")

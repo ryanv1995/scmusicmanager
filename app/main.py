@@ -9,10 +9,12 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
+import httpx
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -217,6 +219,8 @@ class SettingsUpdateRequest(BaseModel):
     auto_close_download_tab: bool | None = None
     minimize_browser_on_download: bool | None = None
     mute_business_browser: bool | None = None
+    github_repo: str | None = None
+    check_updates_on_start: bool | None = None
 
 
 # ---------- Routes ----------
@@ -238,6 +242,122 @@ def api_stats() -> dict[str, Any]:
         "domains": db.get_domain_summary(),
         "playlists": db.list_playlists(),
     }
+
+
+# ---------- GitHub Release Update Checker ----------
+
+_UPDATE_CACHE: dict[str, Any] = {"ts": 0.0, "repo": "", "result": None}
+_UPDATE_CACHE_TTL_SECONDS = 900.0  # 15 minutes
+
+
+def _normalize_github_repo(raw: str | None) -> str:
+    val = (raw or "").strip()
+    if not val:
+        return ""
+    val = re.sub(r"^https?://(www\.)?github\.com/", "", val, flags=re.I)
+    val = val.strip("/")
+    parts = [p for p in val.split("/") if p]
+    if len(parts) >= 2:
+        return f"{parts[0]}/{parts[1].removesuffix('.git')}"
+    return ""
+
+
+def _parse_semver(tag: str | None) -> tuple[int, ...]:
+    nums = re.findall(r"\d+", str(tag or ""))
+    if not nums:
+        return (0,)
+    parts = [int(n) for n in nums[:4]]
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts)
+
+
+@app.get("/api/updates/check")
+def api_check_updates(force: bool = Query(default=False)) -> dict[str, Any]:
+    settings = db.get_settings()
+    repo = _normalize_github_repo(settings.get("github_repo") or db.DEFAULT_SETTINGS["github_repo"])
+    if not repo:
+        return {
+            "ok": False,
+            "current_version": APP_VERSION,
+            "update_available": False,
+            "error": "Geen geldige GitHub-repository ingesteld.",
+        }
+
+    now = time.time()
+    if (
+        not force
+        and _UPDATE_CACHE.get("result") is not None
+        and _UPDATE_CACHE.get("repo") == repo
+        and (now - float(_UPDATE_CACHE.get("ts") or 0.0)) < _UPDATE_CACHE_TTL_SECONDS
+    ):
+        return dict(_UPDATE_CACHE["result"])
+
+    api_url = f"https://api.github.com/repos/{repo}/releases/latest"
+    fallback_url = f"https://github.com/{repo}/releases"
+    try:
+        resp = httpx.get(
+            api_url,
+            timeout=6.0,
+            follow_redirects=True,
+            headers={
+                "Accept": "application/vnd.github+json",
+                "User-Agent": f"SCMusicManager/{APP_VERSION}",
+            },
+        )
+        if resp.status_code == 404:
+            result = {
+                "ok": True,
+                "current_version": APP_VERSION,
+                "latest_version": APP_VERSION,
+                "update_available": False,
+                "release_name": "",
+                "release_url": fallback_url,
+                "published_at": "",
+                "notes": "",
+                "repo": repo,
+                "message": "Nog geen gepubliceerde release gevonden op GitHub.",
+            }
+        elif resp.status_code != 200:
+            return {
+                "ok": False,
+                "current_version": APP_VERSION,
+                "update_available": False,
+                "repo": repo,
+                "release_url": fallback_url,
+                "error": f"GitHub antwoordde met status {resp.status_code}.",
+            }
+        else:
+            data = resp.json()
+            raw_tag = str(data.get("tag_name") or "").strip()
+            latest_clean = raw_tag.lstrip("vV. ") or APP_VERSION
+            is_newer = _parse_semver(latest_clean) > _parse_semver(APP_VERSION)
+            result = {
+                "ok": True,
+                "current_version": APP_VERSION,
+                "latest_version": latest_clean,
+                "tag_name": raw_tag,
+                "update_available": is_newer,
+                "release_name": str(data.get("name") or raw_tag or f"v{latest_clean}"),
+                "release_url": str(data.get("html_url") or fallback_url),
+                "published_at": str(data.get("published_at") or ""),
+                "notes": str(data.get("body") or "")[:600],
+                "repo": repo,
+            }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "current_version": APP_VERSION,
+            "update_available": False,
+            "repo": repo,
+            "release_url": fallback_url,
+            "error": f"Kon niet verbinden met GitHub: {exc}",
+        }
+
+    _UPDATE_CACHE["ts"] = now
+    _UPDATE_CACHE["repo"] = repo
+    _UPDATE_CACHE["result"] = result
+    return dict(result)
 
 
 @app.get("/api/playlists")
@@ -947,25 +1067,37 @@ def api_open_music_folder() -> dict[str, Any]:
     settings = db.get_settings()
     music_dir = Path(settings.get("music_dir") or db.DEFAULT_MUSIC_DIR)
     music_dir.mkdir(parents=True, exist_ok=True)
-    if hasattr(os, "startfile"):
+    if sys.platform == "darwin":
+        subprocess.Popen(["open", str(music_dir)])
+    elif hasattr(os, "startfile"):
         os.startfile(str(music_dir))
+    else:
+        subprocess.Popen(["xdg-open", str(music_dir)])
     return {"ok": True, "path": str(music_dir)}
 
 
 def _reveal_path_in_explorer(target: Path) -> tuple[str, bool]:
-    """Open Windows Explorer and select target file (or open folder if directory)."""
+    """Open Windows Explorer or macOS Finder and select target file (or open folder)."""
     resolved = target.resolve()
     if resolved.is_file():
         if sys.platform == "win32":
             subprocess.Popen(["explorer.exe", "/select,", str(resolved)])
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", "-R", str(resolved)])
         elif hasattr(os, "startfile"):
             os.startfile(str(resolved.parent))
+        else:
+            subprocess.Popen(["xdg-open", str(resolved.parent)])
         return str(resolved), True
     if resolved.is_dir():
         if sys.platform == "win32":
             subprocess.Popen(["explorer.exe", str(resolved)])
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", str(resolved)])
         elif hasattr(os, "startfile"):
             os.startfile(str(resolved))
+        else:
+            subprocess.Popen(["xdg-open", str(resolved)])
         return str(resolved), False
     raise FileNotFoundError(str(resolved))
 

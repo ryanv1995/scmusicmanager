@@ -4,6 +4,7 @@ import argparse
 import logging
 import os
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -136,8 +137,12 @@ def main() -> None:
         settings = db.get_settings()
         music_dir = Path(settings.get("music_dir") or db.DEFAULT_MUSIC_DIR)
         music_dir.mkdir(parents=True, exist_ok=True)
-        if hasattr(os, "startfile"):
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", str(music_dir)])
+        elif hasattr(os, "startfile"):
             os.startfile(str(music_dir))
+        else:
+            subprocess.Popen(["xdg-open", str(music_dir)])
 
     def on_quit(icon, _item) -> None:
         server.should_exit = True

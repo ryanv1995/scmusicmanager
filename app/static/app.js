@@ -1521,7 +1521,49 @@ async function loadSettingsCache() {
     const cfg = await api("/api/autofill-config");
     const extDir = document.getElementById("autofillExtDir");
     if (extDir && cfg.extension_dir) extDir.textContent = cfg.extension_dir;
+    if (state.settings.check_updates_on_start !== "false") {
+      checkForGithubUpdates(false);
+    }
   } catch (_err) {}
+}
+
+async function checkForGithubUpdates(manual = false) {
+  const badge = document.getElementById("btnUpdateBadge");
+  const statusEl = document.getElementById("updateCheckStatus");
+  const btn = document.getElementById("btnCheckUpdatesNow");
+  if (manual && btn) btn.disabled = true;
+  if (manual && statusEl) statusEl.textContent = "Controleren op GitHub...";
+
+  try {
+    const res = await api(`/api/updates/check${manual ? "?force=true" : ""}`);
+    if (!res.ok) {
+      if (manual && statusEl) statusEl.textContent = res.error || "Controle mislukt.";
+      if (manual) showToast(res.error || "Kon niet op updates controleren.", "error");
+      return;
+    }
+
+    if (res.update_available) {
+      if (badge) {
+        badge.href = res.release_url || `https://github.com/${res.repo}/releases`;
+        badge.textContent = `Update v${res.latest_version}`;
+        badge.title = `Nieuwe versie beschikbaar: ${res.release_name || "v" + res.latest_version} (jij draait v${res.current_version}) — klik om te openen op GitHub`;
+        badge.classList.remove("hidden");
+      }
+      const msg = `Nieuwe versie beschikbaar op GitHub: v${res.latest_version} (huidige versie: v${res.current_version}).`;
+      if (statusEl) statusEl.textContent = msg;
+      showToast(msg, "success");
+    } else {
+      if (badge) badge.classList.add("hidden");
+      const msg = `Je draait de nieuwste versie (v${res.current_version}).`;
+      if (statusEl) statusEl.textContent = msg;
+      if (manual) showToast(msg, "info");
+    }
+  } catch (err) {
+    if (manual && statusEl) statusEl.textContent = `Fout: ${err.message}`;
+    if (manual) showToast(`Update-controle mislukt: ${err.message}`, "error");
+  } finally {
+    if (manual && btn) btn.disabled = false;
+  }
 }
 
 function switchPrefTab(tabName) {
@@ -1560,6 +1602,8 @@ async function openSettingsModal() {
 
     document.getElementById("setScanOpenTrackPages").checked = s.scan_open_track_pages !== "false";
     document.getElementById("setDelayMs").value = s.scan_delay_ms || "1200";
+    document.getElementById("setCheckUpdatesOnStart").checked = s.check_updates_on_start !== "false";
+    document.getElementById("setGithubRepo").value = s.github_repo || "ryanv1995/scmusicmanager";
     document.getElementById("settingsModal").classList.remove("hidden");
   } catch (err) {
     showToast(`Instellingen laden mislukt: ${err.message}`, "error");
@@ -2511,6 +2555,10 @@ function initEvents() {
     renderTracks();
   });
 
+  document.getElementById("btnCheckUpdatesNow").addEventListener("click", () => {
+    checkForGithubUpdates(true);
+  });
+
   document.getElementById("btnCleanupMusic").addEventListener("click", async () => {
     try {
       const res = await api("/api/music/cleanup", { method: "POST" });
@@ -2633,6 +2681,8 @@ function initEvents() {
           minimize_browser_on_download: document.getElementById("setMinimizeOnDownload").checked,
           scan_open_track_pages: document.getElementById("setScanOpenTrackPages").checked,
           scan_delay_ms: Number(document.getElementById("setDelayMs").value) || 1200,
+          check_updates_on_start: document.getElementById("setCheckUpdatesOnStart").checked,
+          github_repo: document.getElementById("setGithubRepo").value.trim(),
         }),
       });
       state.settings = saved;

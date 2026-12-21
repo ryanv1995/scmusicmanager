@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sqlite3
 import sys
 import threading
@@ -13,8 +14,15 @@ from app.url_parser import classify_link, decode_gate_sc_url, extract_domain, sa
 
 
 def get_base_dir() -> Path:
-    """Writable runtime directory (next to the .exe when frozen, project root in dev)."""
+    """
+    Writable runtime directory:
+    - Windows frozen (.exe): next to the .exe
+    - macOS frozen (.app): ~/Library/Application Support/SCMusicManager (always writable outside .app bundle)
+    - Development: project root
+    """
     if getattr(sys, "frozen", False):
+        if sys.platform == "darwin":
+            return Path.home() / "Library" / "Application Support" / "SCMusicManager"
         return Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parent.parent
 
@@ -33,7 +41,11 @@ DB_PATH = DATA_DIR / "tracks.db"
 PROFILE_PRIVE_DIR = DATA_DIR / "chrome_profile_prive"
 PROFILE_ZAKELIJK_DIR = DATA_DIR / "chrome_profile_zakelijk"
 BROWSER_PROFILE_DIR = PROFILE_PRIVE_DIR
-DEFAULT_MUSIC_DIR = BASE_DIR / "music"
+DEFAULT_MUSIC_DIR = (
+    (Path.home() / "Music" / "SCMusicManager")
+    if (getattr(sys, "frozen", False) and sys.platform == "darwin")
+    else (BASE_DIR / "music")
+)
 DEFAULT_ARCHIVE_DIR = BASE_DIR / "archive"
 
 
@@ -107,15 +119,30 @@ def apply_quiet_chrome_prefs(profile_dir: Path) -> None:
 
 
 def find_system_browser() -> tuple[str | None, str | None]:
-    """Return (executable_path, playwright_channel) for installed Chrome or Edge on Windows."""
-    local_app = os.environ.get("LOCALAPPDATA", "")
-    candidates = [
-        (r"C:\Program Files\Google\Chrome\Application\chrome.exe", "chrome"),
-        (r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe", "chrome"),
-        (str(Path(local_app) / r"Google\Chrome\Application\chrome.exe"), "chrome"),
-        (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", "msedge"),
-        (r"C:\Program Files\Microsoft\Edge\Application\msedge.exe", "msedge"),
-    ]
+    """Return (executable_path, playwright_channel) for installed Chrome or Edge on Windows/macOS/Linux."""
+    candidates: list[tuple[str, str]] = []
+    if sys.platform == "darwin":
+        candidates = [
+            ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "chrome"),
+            (str(Path.home() / "Applications/Google Chrome.app/Contents/MacOS/Google Chrome"), "chrome"),
+            ("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge", "msedge"),
+            (str(Path.home() / "Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"), "msedge"),
+        ]
+    elif sys.platform == "win32":
+        local_app = os.environ.get("LOCALAPPDATA", "")
+        candidates = [
+            (r"C:\Program Files\Google\Chrome\Application\chrome.exe", "chrome"),
+            (r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe", "chrome"),
+            (str(Path(local_app) / r"Google\Chrome\Application\chrome.exe"), "chrome"),
+            (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", "msedge"),
+            (r"C:\Program Files\Microsoft\Edge\Application\msedge.exe", "msedge"),
+        ]
+    else:
+        for bin_name, chan in (("google-chrome", "chrome"), ("chromium", "chrome"), ("microsoft-edge", "msedge")):
+            found = shutil.which(bin_name)
+            if found:
+                candidates.append((found, chan))
+
     for exe, channel in candidates:
         if exe and Path(exe).is_file():
             return exe, channel
@@ -147,6 +174,8 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "auto_close_download_tab": "true",
     "minimize_browser_on_download": "true",
     "mute_business_browser": "true",
+    "github_repo": "ryanv1995/scmusicmanager",
+    "check_updates_on_start": "true",
 }
 
 _lock = threading.RLock()

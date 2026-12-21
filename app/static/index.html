@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SC Music Manager — Collection</title>
-  <link rel="stylesheet" href="/static/style.css?v=17" />
+  <link rel="stylesheet" href="/static/style.css?v=20" />
 </head>
 <body>
   <div class="app-shell">
@@ -16,6 +16,7 @@
       <div class="rb-topbar-left">
         <div class="rb-mode-tag">COLLECTION</div>
         <span class="rb-version">v0.3.0</span>
+        <a id="btnUpdateBadge" class="rb-update-badge hidden" href="#" target="_blank" rel="noopener noreferrer" title="Nieuwe versie beschikbaar op GitHub">Update</a>
 
         <div class="rb-sep"></div>
 
@@ -498,6 +499,25 @@
                 <button type="button" id="btnRescanNoLink" class="rb-btn">Tracks met 'Geen link' opnieuw scannen</button>
               </div>
             </div>
+
+            <div class="rb-pref-divider"></div>
+
+            <div class="rb-pref-group">
+              <h4>Updates (GitHub)</h4>
+              <label class="rb-switch-row">
+                <input id="setCheckUpdatesOnStart" type="checkbox" class="rb-switch-input" />
+                <span class="rb-switch"></span>
+                <span>Bij opstarten automatisch controleren op nieuwe versies op GitHub</span>
+              </label>
+              <div class="rb-pref-row-field">
+                <label for="setGithubRepo">GitHub-repository</label>
+                <input id="setGithubRepo" class="rb-input" type="text" placeholder="ryanv1995/scmusicmanager" />
+              </div>
+              <div class="rb-update-check-row">
+                <button type="button" id="btnCheckUpdatesNow" class="rb-btn rb-btn-blue">Controleer nu op updates</button>
+                <span id="updateCheckStatus" class="rb-pref-hint"></span>
+              </div>
+            </div>
           </div>
 
           <!-- Fixed Bottom Footer inside Right Content -->
@@ -673,6 +693,6 @@
   <!-- Rekordbox-Style Column Header Right-Click Menu -->
   <div id="colContextMenu" class="rb-col-menu hidden" role="menu"></div>
 
-  <script src="/static/app.js?v=19"></script>
+  <script src="/static/app.js?v=20"></script>
 </body>
 </html>
