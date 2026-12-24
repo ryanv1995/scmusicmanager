@@ -8,6 +8,10 @@ const DEFAULT_CONFIG = {
   auto_close_download_tab: true,
   minimize_browser_on_download: true,
   mute_business_browser: true,
+  highlight_buttons: true,
+  focus_auth_tab: true,
+  block_duplicate_downloads: true,
+  human_speeder: true,
 };
 
 async function fetchConfig() {
@@ -31,6 +35,10 @@ async function fetchConfig() {
           auto_close_download_tab: data.auto_close_download_tab !== false,
           minimize_browser_on_download: data.minimize_browser_on_download !== false,
           mute_business_browser: data.mute_business_browser !== false,
+          highlight_buttons: data.highlight_buttons !== false,
+          focus_auth_tab: data.focus_auth_tab !== false,
+          block_duplicate_downloads: data.block_duplicate_downloads !== false,
+          human_speeder: data.human_speeder !== false,
         };
       }
     }
@@ -40,10 +48,74 @@ async function fetchConfig() {
   return { ...DEFAULT_CONFIG };
 }
 
-// ---------- Auto-Mute All Tabs in Business Browser ----------
+const PAUSE_KEY = "sc_ext_pause_state";
+const DEFAULT_PAUSE_STATE = {
+  pausedAll: false,
+  pauseAutofill: false,
+  pauseHighlighter: false,
+  pauseAutoCloseTabs: false,
+  pauseAutoMinimize: false,
+  pauseAutoMute: false,
+};
+
+let pauseState = { ...DEFAULT_PAUSE_STATE };
+
+function updatePauseBadge() {
+  const anyPaused =
+    pauseState.pausedAll ||
+    pauseState.pauseAutofill ||
+    pauseState.pauseHighlighter ||
+    pauseState.pauseAutoCloseTabs ||
+    pauseState.pauseAutoMinimize ||
+    pauseState.pauseAutoMute;
+  try {
+    if (pauseState.pausedAll) {
+      chrome.action.setBadgeText({ text: "PAUZE" });
+      chrome.action.setBadgeBackgroundColor({ color: "#d97706" });
+    } else if (anyPaused) {
+      chrome.action.setBadgeText({ text: "DEELS" });
+      chrome.action.setBadgeBackgroundColor({ color: "#b45309" });
+    } else {
+      chrome.action.setBadgeText({ text: "" });
+    }
+  } catch (_err) {}
+}
+
+async function loadPauseState() {
+  try {
+    const raw = await chrome.storage.local.get(PAUSE_KEY);
+    if (raw && raw[PAUSE_KEY] && typeof raw[PAUSE_KEY] === "object") {
+      pauseState = { ...DEFAULT_PAUSE_STATE, ...raw[PAUSE_KEY] };
+    }
+  } catch (_err) {}
+  updatePauseBadge();
+  return pauseState;
+}
+
+function isPaused(flag) {
+  return Boolean(pauseState.pausedAll || (flag && pauseState[flag]));
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local" || !changes[PAUSE_KEY]) return;
+  const next = changes[PAUSE_KEY].newValue;
+  pauseState = { ...DEFAULT_PAUSE_STATE, ...(next && typeof next === "object" ? next : {}) };
+  updatePauseBadge();
+  if (isPaused("pauseAutoCloseTabs")) {
+    for (const tabId of Array.from(popupCloseTimers.keys())) {
+      cancelPopupTimer(tabId);
+    }
+  }
+});
+
+loadPauseState();
+
+// ---------- Auto-Mute All Tabs in Download Browser ----------
 
 async function muteTabIfEnabled(tabId) {
   if (!tabId) return;
+  await loadPauseState();
+  if (isPaused("pauseAutoMute")) return;
   const cfg = await fetchConfig();
   if (!cfg.mute_business_browser) return;
   try {
@@ -54,6 +126,8 @@ async function muteTabIfEnabled(tabId) {
 }
 
 async function muteAllTabsIfEnabled() {
+  await loadPauseState();
+  if (isPaused("pauseAutoMute")) return;
   const cfg = await fetchConfig();
   if (!cfg.mute_business_browser) return;
   try {
@@ -80,6 +154,15 @@ function safeParseUrl(raw) {
   } catch (_err) {
     return null;
   }
+}
+
+function isSoundCloudAuthorizeUrl(rawUrl) {
+  const u = safeParseUrl(rawUrl);
+  if (!u) return false;
+  return (
+    u.hostname.toLowerCase() === "secure.soundcloud.com" &&
+    u.pathname.toLowerCase().startsWith("/authorize")
+  );
 }
 
 function isProtectedTabUrl(rawUrl) {
@@ -150,27 +233,7 @@ function isProtectedTabUrl(rawUrl) {
   return false;
 }
 
-function isNonGateOpener(rawUrl) {
-  if (!rawUrl) return true;
-  const u = safeParseUrl(rawUrl);
-  if (!u || !["http:", "https:"].includes(u.protocol)) return true;
-  const host = u.hostname.toLowerCase();
-  return (
-    host === "127.0.0.1" ||
-    host === "localhost" ||
-    host === "soundcloud.com" ||
-    host === "www.soundcloud.com"
-  );
-}
-
-// Only auto-close known social/promo popup domains opened from a gate tab.
-// NEVER auto-close file hosts (MEGA, Google Drive, Dropbox, WeTransfer, MediaFire, etc.)
-// or download pages after 10s!
-// Dedicated social/promo hosts that should auto-close after N seconds in the Download-browser
-// (even when opened with rel="noopener" where Chrome omits openerTabId).
-// SoundCloud is intentionally EXCLUDED so clicking "Open track on SoundCloud" stays open
-// while the user manually reposts/likes the track.
-const ALWAYS_SOCIAL_POPUP_HOSTS = [
+const SOCIAL_POPUP_HOSTS = [
   "instagram.com",
   "tiktok.com",
   "youtube.com",
@@ -185,8 +248,6 @@ const ALWAYS_SOCIAL_POPUP_HOSTS = [
   "snapchat.com",
   "threads.net",
 ];
-
-const SOCIAL_POPUP_HOSTS = [...ALWAYS_SOCIAL_POPUP_HOSTS];
 
 function isSocialPopupUrl(rawUrl) {
   if (!rawUrl || isProtectedTabUrl(rawUrl)) return false;
@@ -232,7 +293,6 @@ function scheduleCloseDoneTab(doneTabId) {
   if (!doneTabId) return;
   setTimeout(async () => {
     try {
-      // Never close if a download is still running in Chrome
       const stillRunning = await chrome.downloads.search({ state: "in_progress" });
       if (stillRunning.length > 0) return;
 
@@ -253,7 +313,6 @@ async function safeCloseTab(tabId, { showDonePageIfNoGatesLeft = false, allowClo
     const winTabs = await chrome.tabs.query({ windowId: tab.windowId });
     const otherTabs = winTabs.filter((t) => t.id !== tabId);
 
-    // If this is a separate popup window (e.g. Instagram popup) while another browser window exists, close it cleanly
     if (otherTabs.length === 0) {
       const allWindows = await chrome.windows.getAll({});
       if (allowCloseSeparateWindow && allWindows.length > 1) {
@@ -261,14 +320,10 @@ async function safeCloseTab(tabId, { showDonePageIfNoGatesLeft = false, allowClo
         return true;
       }
 
-      // Never kill the last Chrome Download-browser window while a download is still running
       const stillRunning = await chrome.downloads.search({ state: "in_progress" });
       if (stillRunning.length > 0) return false;
     }
 
-    // Determine whether we should show the "Download klaar" page:
-    // - Always when showDonePageIfNoGatesLeft is true and no other active download/gate tabs remain
-    // - Also whenever removing tabId would otherwise close the last remaining window
     const otherActiveGateTabs = otherTabs.filter((t) => {
       const u = t.url || t.pendingUrl || "";
       return isClosableDownloadSourceTab(u) && !isSocialPopupUrl(u);
@@ -285,7 +340,6 @@ async function safeCloseTab(tabId, { showDonePageIfNoGatesLeft = false, allowClo
         await chrome.tabs.update(existingDone.id, { active: true });
         doneTabIdToAutoClose = existingDone.id;
       } else {
-        // Always create a clean done.html tab (and remove any leftover blank/newtab tabs)
         const created = await chrome.tabs.create({ windowId: tab.windowId, url: DONE_PAGE_URL, active: true });
         doneTabIdToAutoClose = created && created.id ? created.id : null;
         for (const bt of otherTabs) {
@@ -310,6 +364,8 @@ async function closeSocialTabIfStillSocial(tabId) {
   popupCloseTimers.delete(tabId);
   popupOpenerMap.delete(tabId);
   chrome.storage.session.remove(`popupDue_${tabId}`).catch(() => {});
+  await loadPauseState();
+  if (isPaused("pauseAutoCloseTabs")) return;
   try {
     const currentTab = await chrome.tabs.get(tabId);
     const currentUrl = currentTab.url || currentTab.pendingUrl || "";
@@ -322,13 +378,17 @@ async function closeSocialTabIfStillSocial(tabId) {
 
 async function maybeSchedulePopupClose(tabId, url) {
   if (!url || url === "about:blank") return;
+  await loadPauseState();
+  if (isPaused("pauseAutoCloseTabs")) {
+    cancelPopupTimer(tabId);
+    return;
+  }
 
   if (!isSocialPopupUrl(url)) {
     cancelPopupTimer(tabId);
     return;
   }
 
-  // Already scheduled in memory
   if (popupCloseTimers.has(tabId)) return;
 
   const cfg = await fetchConfig();
@@ -366,10 +426,10 @@ async function maybeSchedulePopupClose(tabId, url) {
   popupCloseTimers.set(tabId, timerId);
 }
 
-// Sweep all open tabs so social popups (Instagram, TikTok, etc.) ALWAYS get scheduled
-// and closed even if the MV3 service worker went to sleep or missed onCreated.
 async function sweepSocialPopupTabs() {
   try {
+    await loadPauseState();
+    if (isPaused("pauseAutoCloseTabs")) return;
     const cfg = await fetchConfig();
     if (!cfg.auto_close_popup_tabs) return;
     const allTabs = await chrome.tabs.query({});
@@ -396,10 +456,27 @@ async function sweepSocialPopupTabs() {
 sweepSocialPopupTabs();
 setInterval(sweepSocialPopupTabs, 2500);
 
+async function focusAuthTab(tabId, windowId) {
+  if (!tabId) return;
+  await loadPauseState();
+  if (pauseState.pausedAll) return;
+  const cfg = await fetchConfig();
+  if (!cfg.focus_auth_tab) return;
+  try {
+    await chrome.tabs.update(tabId, { active: true });
+    if (windowId) {
+      await chrome.windows.update(windowId, { focused: true });
+    }
+  } catch (_err) {}
+}
+
 chrome.tabs.onCreated.addListener((tab) => {
   if (!tab || !tab.id) return;
   muteTabIfEnabled(tab.id);
   const initialUrl = tab.pendingUrl || tab.url || "";
+  if (initialUrl && isSoundCloudAuthorizeUrl(initialUrl)) {
+    focusAuthTab(tab.id, tab.windowId);
+  }
   if (initialUrl && isClosableDownloadSourceTab(initialUrl)) {
     chrome.storage.session
       .set({ [`tabInit_${tab.id}`]: initialUrl, [`tabCur_${tab.id}`]: initialUrl })
@@ -418,6 +495,9 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     muteTabIfEnabled(tabId);
   }
   const candUrl = changeInfo.url || (tab && (tab.url || tab.pendingUrl)) || "";
+  if (changeInfo.url && isSoundCloudAuthorizeUrl(changeInfo.url)) {
+    focusAuthTab(tabId, tab && tab.windowId);
+  }
   if (candUrl && isClosableDownloadSourceTab(candUrl)) {
     const initKey = `tabInit_${tabId}`;
     const curKey = `tabCur_${tabId}`;
@@ -434,7 +514,6 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     rememberGateTab(tab);
   }
   if (candUrl) {
-    // Check both opener-tracked tabs and rel="noopener" social tabs (Instagram, TikTok, etc.)
     if (popupOpenerMap.has(tabId) || isSocialPopupUrl(candUrl)) {
       maybeSchedulePopupClose(tabId, candUrl);
     }
@@ -454,7 +533,6 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
     const curUrl = data[curKey] || null;
     if (!initUrl && !curUrl) return;
 
-    // If a download from this exact tab is still running in the background, keep the track active!
     const stillRunning = await chrome.downloads.search({ state: "in_progress" });
     if (stillRunning.length > 0) {
       const dlKeys = stillRunning.map((d) => `dl_${d.id}`);
@@ -464,7 +542,6 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
       }
     }
 
-    // Notify local SC Music Manager to remove the active open-download chip for this closed tab
     fetch("http://127.0.0.1:8000/api/watcher/tab-closed", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -474,8 +551,6 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
 });
 
 // ---------- Auto-Close Download Tab When Download Completes ----------
-// Uses chrome.storage.session so tracking survives MV3 service-worker sleep
-// during larger downloads (such as .zip packs taking >30 seconds).
 
 function isClosableDownloadSourceTab(rawUrl) {
   if (!rawUrl) return false;
@@ -483,7 +558,6 @@ function isClosableDownloadSourceTab(rawUrl) {
   const u = safeParseUrl(rawUrl);
   if (!u) return false;
   const host = u.hostname.toLowerCase();
-  // Keep main SoundCloud home/profile tabs open
   if (host === "soundcloud.com" || host === "www.soundcloud.com") return false;
   return true;
 }
@@ -496,9 +570,7 @@ async function rememberGateTab(tab) {
     await chrome.storage.session.set({
       lastGateTab: { tabId: tab.id, url, ts: Date.now() },
     });
-  } catch (_err) {
-    // Ignore storage issues
-  }
+  } catch (_err) {}
 }
 
 chrome.tabs.onActivated.addListener(async ({ tabId }) => {
@@ -508,7 +580,89 @@ chrome.tabs.onActivated.addListener(async ({ tabId }) => {
   } catch (_err) {}
 });
 
-const pendingDownloadSaves = new Map(); // downloadId -> Promise
+const pendingDownloadSaves = new Map();
+const recentCompletedDownloads = new Map(); // signature -> timestamp
+const activeDownloadSignatures = new Map(); // downloadId -> { urls: string[], baseName: string }
+const DUPLICATE_DOWNLOAD_WINDOW_MS = 30 * 1000;
+
+function normalizeDownloadBaseName(rawName) {
+  if (!rawName) return "";
+  const base = String(rawName).replace(/^.*[\\/]/, "").trim();
+  if (!base) return "";
+  const dotIdx = base.lastIndexOf(".");
+  if (dotIdx <= 0) return base.replace(/\s*\(\d+\)\s*$/, "").trim().toLowerCase();
+  const stem = base.slice(0, dotIdx).replace(/\s*\(\d+\)\s*$/, "").trim().toLowerCase();
+  const ext = base.slice(dotIdx).toLowerCase();
+  return `${stem}${ext}`;
+}
+
+function normalizeDownloadUrlKey(rawUrl) {
+  if (!rawUrl) return "";
+  try {
+    const u = new URL(rawUrl);
+    return `${u.origin}${u.pathname}`.toLowerCase();
+  } catch (_err) {
+    return String(rawUrl).split("?")[0].trim().toLowerCase();
+  }
+}
+
+function pruneRecentCompletedDownloads() {
+  const now = Date.now();
+  for (const [k, ts] of recentCompletedDownloads.entries()) {
+    if (now - ts > DUPLICATE_DOWNLOAD_WINDOW_MS) {
+      recentCompletedDownloads.delete(k);
+    }
+  }
+}
+
+function rememberCompletedDownload(dlItem) {
+  if (!dlItem) return;
+  pruneRecentCompletedDownloads();
+  const now = Date.now();
+  const baseName = normalizeDownloadBaseName(dlItem.filename || "");
+  if (baseName) recentCompletedDownloads.set(`name:${baseName}`, now);
+  for (const raw of [dlItem.finalUrl, dlItem.url]) {
+    const uk = normalizeDownloadUrlKey(raw);
+    if (uk) recentCompletedDownloads.set(`url:${uk}`, now);
+  }
+}
+
+async function isDuplicateDownload(item) {
+  if (!item || typeof item.id !== "number") return false;
+  const cfg = await fetchConfig();
+  if (!cfg.block_duplicate_downloads) return false;
+  pruneRecentCompletedDownloads();
+  const urlKeys = [item.finalUrl, item.url].map(normalizeDownloadUrlKey).filter(Boolean);
+  const baseName = normalizeDownloadBaseName(item.filename || "");
+
+  // 1. Check against downloads completed within the last 30 seconds
+  if (baseName && recentCompletedDownloads.has(`name:${baseName}`)) return true;
+  if (urlKeys.some((uk) => recentCompletedDownloads.has(`url:${uk}`))) return true;
+
+  // 2. Check against currently in-progress downloads
+  try {
+    const running = await chrome.downloads.search({ state: "in_progress" });
+    for (const other of running) {
+      if (!other || other.id === item.id) continue;
+      const otherUrls = [other.finalUrl, other.url].map(normalizeDownloadUrlKey).filter(Boolean);
+      const otherName = normalizeDownloadBaseName(other.filename || "");
+      if (baseName && otherName && baseName === otherName) return true;
+      if (urlKeys.length > 0 && urlKeys.some((uk) => otherUrls.includes(uk))) return true;
+    }
+  } catch (_err) {}
+
+  return false;
+}
+
+async function cancelDuplicateDownload(downloadId) {
+  activeDownloadSignatures.delete(downloadId);
+  try {
+    await chrome.downloads.cancel(downloadId);
+  } catch (_err) {}
+  try {
+    await chrome.downloads.erase({ id: downloadId });
+  } catch (_err) {}
+}
 
 async function saveDownloadTabMapping(downloadId, info) {
   try {
@@ -536,7 +690,6 @@ async function popDownloadTabMapping(downloadId) {
 async function resolveDownloadSourceTab(referrer) {
   const allTabs = await chrome.tabs.query({});
 
-  // 1. Exact full URL match with referrer (when site sends full path)
   if (referrer) {
     const exact = allTabs.find(
       (t) => isClosableDownloadSourceTab(t.url || "") && t.url === referrer
@@ -544,9 +697,6 @@ async function resolveDownloadSourceTab(referrer) {
     if (exact) return exact;
   }
 
-  // 2. Hostname match with referrer BEFORE blindly grabbing the active tab!
-  //    Fixes switching tabs (e.g. hypeddit.com -> gaterush.me) while a download starts:
-  //    if referrer is https://hypeddit.com/, prefer the hypeddit tab over the newly active gaterush tab!
   if (referrer) {
     const refUrl = safeParseUrl(referrer);
     if (refUrl) {
@@ -560,7 +710,6 @@ async function resolveDownloadSourceTab(referrer) {
         return sameHostTabs[0];
       }
       if (sameHostTabs.length > 1) {
-        // Among multiple tabs on the same host (e.g. parallel droploud.com tabs), pick the active one
         const activeSameHost = sameHostTabs.find((t) => t.active);
         if (activeSameHost) return activeSameHost;
         try {
@@ -575,7 +724,6 @@ async function resolveDownloadSourceTab(referrer) {
     }
   }
 
-  // 3. Currently active tab in the focused window (when referrer is empty or CDN/S3)
   const focusedActive = await chrome.tabs.query({
     active: true,
     lastFocusedWindow: true,
@@ -584,13 +732,11 @@ async function resolveDownloadSourceTab(referrer) {
     return focusedActive[0];
   }
 
-  // 4. Any active closable gate tab across windows (e.g. when user clicked back to dashboard)
   const anyActive = allTabs.find(
     (t) => t.active && isClosableDownloadSourceTab(t.url || "")
   );
   if (anyActive) return anyActive;
 
-  // 5. Last remembered gate tab (within 15 minutes)
   try {
     const stored = await chrome.storage.session.get("lastGateTab");
     const last = stored && stored.lastGateTab;
@@ -602,7 +748,6 @@ async function resolveDownloadSourceTab(referrer) {
     }
   } catch (_err) {}
 
-  // 6. Final fallback: if only one closable download/gate tab is open, use it
   const closable = allTabs.filter((t) => isClosableDownloadSourceTab(t.url || ""));
   if (closable.length === 1) return closable[0];
 
@@ -650,6 +795,8 @@ reportActiveDownloads();
 
 async function maybeMinimizeBrowserOnActiveDownload(windowId) {
   if (!windowId) return;
+  await loadPauseState();
+  if (isPaused("pauseAutoMinimize")) return;
   try {
     const cfg = await fetchConfig();
     if (!cfg.minimize_browser_on_download) return;
@@ -657,7 +804,6 @@ async function maybeMinimizeBrowserOnActiveDownload(windowId) {
     const running = await chrome.downloads.search({ state: "in_progress" });
     if (running.length === 0) return;
 
-    // Collect tabIds that already have an active download running
     const dlKeys = running.map((d) => `dl_${d.id}`);
     const mapped = await chrome.storage.session.get(dlKeys);
     const downloadingTabIds = new Set(
@@ -666,7 +812,6 @@ async function maybeMinimizeBrowserOnActiveDownload(windowId) {
         .map((m) => m.tabId)
     );
 
-    // Only minimize if there are no other idle gate tabs waiting for user interaction in this window
     const winTabs = await chrome.tabs.query({ windowId });
     const hasIdleGateTab = winTabs.some((t) => {
       if (!t || !t.id || downloadingTabIds.has(t.id)) return false;
@@ -681,11 +826,20 @@ async function maybeMinimizeBrowserOnActiveDownload(windowId) {
 
 chrome.downloads.onCreated.addListener((item) => {
   if (!item || typeof item.id !== "number") return;
-  startActiveDownloadsReporter();
 
-  // Record mapping IMMEDIATELY without waiting on fetchConfig() so fast downloads never race!
   const saveTask = (async () => {
     try {
+      if (await isDuplicateDownload(item)) {
+        await cancelDuplicateDownload(item.id);
+        return;
+      }
+
+      activeDownloadSignatures.set(item.id, {
+        urls: [item.finalUrl, item.url].map(normalizeDownloadUrlKey).filter(Boolean),
+        baseName: normalizeDownloadBaseName(item.filename || ""),
+      });
+      startActiveDownloadsReporter();
+
       const targetTab = await resolveDownloadSourceTab(item.referrer || "");
       if (targetTab && targetTab.id) {
         cancelPopupTimer(targetTab.id);
@@ -722,15 +876,32 @@ chrome.downloads.onCreated.addListener((item) => {
 
 chrome.downloads.onChanged.addListener(async (delta) => {
   if (!delta || typeof delta.id !== "number") return;
+
+  // Also catch duplicates once Chrome resolves the final filename
+  if (delta.filename && delta.filename.current) {
+    try {
+      const items = await chrome.downloads.search({ id: delta.id });
+      const dl = items && items[0];
+      if (dl && dl.state === "in_progress" && (await isDuplicateDownload(dl))) {
+        await cancelDuplicateDownload(delta.id);
+        await popDownloadTabMapping(delta.id);
+        reportActiveDownloads();
+        return;
+      }
+    } catch (_err) {}
+  }
+
   if (!delta.state) return;
 
   if (delta.state.current === "interrupted") {
+    activeDownloadSignatures.delete(delta.id);
     await popDownloadTabMapping(delta.id);
     reportActiveDownloads();
     return;
   }
 
   if (delta.state.current === "complete") {
+    activeDownloadSignatures.delete(delta.id);
     reportActiveDownloads();
     let info = await popDownloadTabMapping(delta.id);
     let dlItem = null;
@@ -740,7 +911,10 @@ chrome.downloads.onChanged.addListener(async (delta) => {
       dlItem = items && items[0];
     } catch (_err) {}
 
-    // Fallback if onCreated had not mapped a tab yet (e.g. extension reloaded mid-download)
+    if (dlItem) {
+      rememberCompletedDownload(dlItem);
+    }
+
     if (!info || !info.tabId) {
       try {
         const ref = (dlItem && dlItem.referrer) || "";
@@ -761,7 +935,6 @@ chrome.downloads.onChanged.addListener(async (delta) => {
       } catch (_err) {}
     }
 
-    // Report exact filename + source tab URL to local Python app for exact parallel matching
     if (dlItem && dlItem.filename) {
       fetch("http://127.0.0.1:8000/api/watcher/download-completed", {
         method: "POST",
@@ -775,8 +948,10 @@ chrome.downloads.onChanged.addListener(async (delta) => {
       }).catch(() => {});
     }
 
-    // Only auto-close if we confidently mapped the exact source tab (never guess & close a different active tab!)
     if (!info || !info.tabId || !info.confirmedAtStart) return;
+
+    await loadPauseState();
+    if (isPaused("pauseAutoCloseTabs")) return;
 
     const cfg = await fetchConfig();
     if (!cfg.auto_close_download_tab) return;
@@ -785,8 +960,6 @@ chrome.downloads.onChanged.addListener(async (delta) => {
     const expectedHost =
       (safeParseUrl(info.url || "") && safeParseUrl(info.url || "").hostname) || "";
 
-    // Short delay so the page finishes any post-download callback cleanly;
-    // only skip closing if another in_progress download belongs to THIS EXACT tabId.
     setTimeout(async () => {
       try {
         const stillRunning = await chrome.downloads.search({ state: "in_progress" });
@@ -802,7 +975,6 @@ chrome.downloads.onChanged.addListener(async (delta) => {
         const tab = await chrome.tabs.get(tabIdToClose);
         if (!tab || !isClosableDownloadSourceTab(tab.url || "")) return;
 
-        // If user navigated this tab to a different site since the download started, keep it open
         const currentHost =
           (safeParseUrl(tab.url || "") && safeParseUrl(tab.url || "").hostname) || "";
         if (expectedHost && currentHost && expectedHost !== currentHost) return;
@@ -815,13 +987,8 @@ chrome.downloads.onChanged.addListener(async (delta) => {
   }
 });
 
-// ---------- MAIN World React-Safe Autofill (Email & Comment) ----------
+// ---------- MAIN World React-Safe Autofill (Name, Email & Comment) ----------
 
-/**
- * Executed in the page's MAIN world so React 16-19 controlled inputs
- * (_valueTracker) properly register the filled values without wiping them.
- * Strictly only fills empty email and comment inputs; never clicks or submits forms.
- */
 function mainWorldFillFields(name, email, comment, force) {
   const SKIP_HOST_SUFFIXES = [
     "soundcloud.com",
@@ -947,7 +1114,6 @@ function mainWorldFillFields(name, email, comment, force) {
       el.value = value;
     }
 
-    // Reset React's internal _valueTracker so React triggers onChange cleanly
     if (el._valueTracker && typeof el._valueTracker.setValue === "function") {
       el._valueTracker.setValue(previousValue);
     }
@@ -1052,6 +1218,10 @@ function mainWorldFillFields(name, email, comment, force) {
 }
 
 async function runMainWorldFill(tabId, force = false) {
+  if (!force) {
+    await loadPauseState();
+    if (isPaused("pauseAutofill")) return 0;
+  }
   const cfg = await fetchConfig();
   if (!cfg.enabled || (!cfg.name && !cfg.email && !cfg.comment)) return 0;
   try {
@@ -1066,6 +1236,12 @@ async function runMainWorldFill(tabId, force = false) {
     return 0;
   }
 }
+
+chrome.action.onClicked.addListener((tab) => {
+  if (tab && tab.id) {
+    runMainWorldFill(tab.id, true);
+  }
+});
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg) return false;
@@ -1082,12 +1258,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
 
-  return false;
-});
-
-// Allow clicking the extension icon to fill immediately on the current tab
-chrome.action.onClicked.addListener(async (tab) => {
-  if (tab && tab.id) {
-    await runMainWorldFill(tab.id, true);
+  if (msg.type === "TRIGGER_MANUAL_AUTOFILL" && msg.tabId) {
+    runMainWorldFill(msg.tabId, true).then((count) =>
+      sendResponse({ count })
+    );
+    return true;
   }
+
+  return false;
 });

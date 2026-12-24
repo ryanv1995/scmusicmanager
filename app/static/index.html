@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SC Music Manager — Collection</title>
-  <link rel="stylesheet" href="/static/style.css?v=20" />
+  <link rel="stylesheet" href="/static/style.css?v=24" />
 </head>
 <body>
   <div class="app-shell">
@@ -117,6 +117,7 @@
     <!-- Unmatched Downloads Bar (only shown when needed) -->
     <div id="unmatchedWrap" class="rb-unmatched-bar hidden">
       <span class="rb-unmatched-title">Ongekoppelde downloads:</span>
+      <button type="button" id="btnOpenDownloadsFolder" class="rb-btn rb-btn-xs" title="Open Downloads-map in Verkenner">Map openen</button>
       <div id="unmatchedList" class="rb-unmatched-items"></div>
     </div>
 
@@ -227,6 +228,10 @@
             <span id="tracksCountLabel">Import (0 Tracks)</span>
             <span id="activeFilterLabel" class="rb-filter-chip"></span>
             <button id="btnResetFilters" class="rb-text-btn hidden">Reset</button>
+            <span id="selectionBar" class="rb-selection-pill hidden">
+              <span id="selectionCountLabel">0 geselecteerd</span>
+              <button type="button" id="btnClearSelection" class="rb-selection-clear" title="Selectie wissen">&times;</button>
+            </span>
           </div>
 
           <div class="rb-browser-controls">
@@ -271,6 +276,7 @@
         <div class="rb-table-wrap">
           <table id="tracksTable" class="rb-table">
             <colgroup id="tracksColGroup">
+              <col data-col="select" />
               <col data-col="idx" />
               <col data-col="play" />
               <col data-col="art" />
@@ -285,6 +291,9 @@
             </colgroup>
             <thead id="tracksTableHead" title="Rechtermuisklik om kolommen te kiezen; sleep de rand om breedte aan te passen">
               <tr>
+                <th class="col-select" data-col="select">
+                  <button type="button" id="btnSelectAllTracks" class="rb-select-btn" title="Alle zichtbare tracks selecteren / deselecteren" aria-label="Alle tracks selecteren"></button>
+                </th>
                 <th class="col-idx" data-col="idx">#</th>
                 <th class="col-play" data-col="play"></th>
                 <th class="col-art" data-col="art"></th>
@@ -300,7 +309,7 @@
             </thead>
             <tbody id="tracksList">
               <tr>
-                <td colspan="11" class="rb-empty-cell">
+                <td colspan="12" class="rb-empty-cell">
                   Nog geen tracks ingelezen. Klik linksboven op <b>Preview Login</b> en daarna op <b>Scan Likes</b>.
                 </td>
               </tr>
@@ -463,6 +472,21 @@
                 <span class="rb-switch"></span>
                 <span>Download-browser minimaliseren zodra download actief loopt</span>
               </label>
+              <label class="rb-switch-row">
+                <input id="setHighlightButtons" type="checkbox" class="rb-switch-input" />
+                <span class="rb-switch"></span>
+                <span>Klikbare knoppen op download-gates &amp; SoundCloud blauw oplichten</span>
+              </label>
+              <label class="rb-switch-row">
+                <input id="setFocusAuthTab" type="checkbox" class="rb-switch-input" />
+                <span class="rb-switch"></span>
+                <span>SoundCloud-autorisatie tabblad automatisch op de voorgrond zetten</span>
+              </label>
+              <label class="rb-switch-row">
+                <input id="setBlockDuplicateDownloads" type="checkbox" class="rb-switch-input" />
+                <span class="rb-switch"></span>
+                <span>Dubbele opeenvolgende downloads automatisch blokkeren</span>
+              </label>
             </div>
 
             <div class="rb-pref-divider"></div>
@@ -509,10 +533,6 @@
                 <span class="rb-switch"></span>
                 <span>Bij opstarten automatisch controleren op nieuwe versies op GitHub</span>
               </label>
-              <div class="rb-pref-row-field">
-                <label for="setGithubRepo">GitHub-repository</label>
-                <input id="setGithubRepo" class="rb-input" type="text" placeholder="ryanv1995/scmusicmanager" />
-              </div>
               <div class="rb-update-check-row">
                 <button type="button" id="btnCheckUpdatesNow" class="rb-btn rb-btn-blue">Controleer nu op updates</button>
                 <span id="updateCheckStatus" class="rb-pref-hint"></span>
@@ -687,12 +707,32 @@
     </div>
   </div>
 
+  <!-- Rekordbox-Style Confirm / Prompt Dialog Modal -->
+  <div id="appDialogModal" class="rb-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="appDialogTitle">
+    <div class="rb-dialog-window">
+      <div class="rb-prefs-titlebar">
+        <span id="appDialogTitle" class="rb-prefs-title">Bevestigen</span>
+        <button type="button" id="btnCloseAppDialog" class="rb-prefs-close" title="Sluiten">&times;</button>
+      </div>
+      <div class="rb-dialog-body">
+        <p id="appDialogMessage" class="rb-dialog-msg"></p>
+        <div id="appDialogInputWrap" class="rb-dialog-input-wrap hidden">
+          <input id="appDialogInput" class="rb-input" type="text" autocomplete="off" />
+        </div>
+      </div>
+      <div class="rb-dialog-footer">
+        <button type="button" id="btnAppDialogCancel" class="rb-btn">Annuleren</button>
+        <button type="button" id="btnAppDialogConfirm" class="rb-btn rb-btn-blue">Bevestigen</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Rekordbox-Style Row Right-Click Context Menu -->
   <div id="rowContextMenu" class="rb-ctx-menu hidden" role="menu"></div>
 
   <!-- Rekordbox-Style Column Header Right-Click Menu -->
   <div id="colContextMenu" class="rb-col-menu hidden" role="menu"></div>
 
-  <script src="/static/app.js?v=20"></script>
+  <script src="/static/app.js?v=30"></script>
 </body>
 </html>

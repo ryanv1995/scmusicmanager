@@ -378,7 +378,28 @@ class ScannerManager:
         context = None
         page = None
 
-        def ensure_browser() -> Any:
+        def minimize_playwright_window(ctx: Any, pg: Any) -> None:
+            try:
+                cdp = ctx.new_cdp_session(pg)
+                try:
+                    win = cdp.send("Browser.getWindowForTarget")
+                    if win and "windowId" in win:
+                        cdp.send(
+                            "Browser.setWindowBounds",
+                            {
+                                "windowId": win["windowId"],
+                                "bounds": {"windowState": "minimized"},
+                            },
+                        )
+                finally:
+                    try:
+                        cdp.detach()
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+
+        def ensure_browser(*, background: bool = False) -> Any:
             nonlocal playwright_inst, context, page
             from playwright.sync_api import sync_playwright
 
@@ -392,6 +413,8 @@ class ScannerManager:
                         page = context.new_page()
                     # Quick liveness check
                     _ = page.url
+                    if background:
+                        minimize_playwright_window(context, page)
                     self._update_state(browser_open=True)
                     return page
                 except Exception:
@@ -409,7 +432,7 @@ class ScannerManager:
             if self._login_proc is not None and self._login_proc.poll() is None:
                 raise RuntimeError(
                     "Het Preview inlog-venster van Chrome/Edge staat nog open. "
-                    "Sluit dat venster eerst nadat je bent ingelogd en klik daarna opnieuw op '2. Scan Likes'."
+                    "Sluit dat venster eerst nadat je bent ingelogd en klik daarna opnieuw op 'Scan Likes'."
                 )
             lockfile = db.PROFILE_PRIVE_DIR / "SingletonLock"
             if lockfile.exists():
@@ -418,31 +441,43 @@ class ScannerManager:
                 except OSError:
                     raise RuntimeError(
                         "Het Preview-profiel is nog in gebruik door een open Chrome/Edge venster. "
-                        "Sluit dat venster eerst en klik daarna opnieuw op '2. Scan Likes'."
+                        "Sluit dat venster eerst en klik daarna opnieuw op 'Scan Likes'."
                     )
 
             _, channel = db.find_system_browser()
             db.PROFILE_PRIVE_DIR.mkdir(parents=True, exist_ok=True)
             db.apply_quiet_chrome_prefs(db.PROFILE_PRIVE_DIR)
             self._log(
-                f"Preview-browser wordt gestart ({channel or 'chromium'}) met profiel data/chrome_profile_prive..."
+                f"Preview-browser wordt op de achtergrond gestart ({channel or 'chromium'})..."
+                if background
+                else f"Preview-browser wordt gestart ({channel or 'chromium'}) met profiel data/chrome_profile_prive..."
             )
+            args = list(db.QUIET_CHROME_FLAGS)
+            if background:
+                args.extend(["--start-minimized", "--mute-audio"])
+
             launch_kwargs: dict[str, Any] = {
                 "user_data_dir": str(db.PROFILE_PRIVE_DIR),
                 "headless": False,
-                "no_viewport": True,
                 "locale": "nl-NL",
-                "args": list(db.QUIET_CHROME_FLAGS),
+                "args": args,
             }
+            if background:
+                # Fixed layout viewport guarantees SoundCloud infinite-scroll works while minimized
+                launch_kwargs["viewport"] = {"width": 1280, "height": 900}
+            else:
+                launch_kwargs["no_viewport"] = True
             if channel:
                 launch_kwargs["channel"] = channel
 
             context = playwright_inst.chromium.launch_persistent_context(**launch_kwargs)
             page = context.pages[0] if context.pages else context.new_page()
+            if background:
+                minimize_playwright_window(context, page)
             self._update_state(browser_open=True)
             return page
 
-        def close_browser_now() -> None:
+        def close_browser_now(*, preserve_message: bool = False, keep_status: bool = False) -> None:
             nonlocal playwright_inst, context, page
             if self._login_proc is not None and self._login_proc.poll() is None:
                 try:
@@ -463,8 +498,12 @@ class ScannerManager:
                 except Exception:
                     pass
                 playwright_inst = None
-            self._update_state(browser_open=False, status="idle", mode=None)
-            self._log("Preview-browser gesloten.")
+            if keep_status:
+                self._update_state(browser_open=False)
+            else:
+                self._update_state(browser_open=False, status="idle", mode=None)
+            if not preserve_message:
+                self._log("Preview-browser gesloten.")
 
         while True:
             cmd, payload = self._cmd_queue.get()
@@ -499,21 +538,35 @@ class ScannerManager:
                         self._update_state(status="idle", mode=None)
                         self._log("Preview-browser staat klaar. Log in op je preview-account en klik op '2. Scan Likes'.")
                 elif cmd == "scan_likes":
-                    p = ensure_browser()
-                    self._run_likes_scan(
-                        p,
-                        max_likes=payload["max_likes"],
-                        open_track_pages=payload["open_track_pages"],
-                        rescan_existing=payload["rescan_existing"],
-                    )
+                    had_error = False
+                    try:
+                        p = ensure_browser(background=True)
+                        self._run_likes_scan(
+                            p,
+                            max_likes=payload["max_likes"],
+                            open_track_pages=payload["open_track_pages"],
+                            rescan_existing=payload["rescan_existing"],
+                        )
+                    except Exception:
+                        had_error = True
+                        raise
+                    finally:
+                        close_browser_now(preserve_message=True, keep_status=had_error)
                 elif cmd == "scan_details":
-                    p = ensure_browser()
-                    self._run_detail_scan(
-                        p,
-                        batch_size=payload["batch_size"],
-                        rescan_existing=payload["rescan_existing"],
-                        only_no_link=payload.get("only_no_link", False),
-                    )
+                    had_error = False
+                    try:
+                        p = ensure_browser(background=True)
+                        self._run_detail_scan(
+                            p,
+                            batch_size=payload["batch_size"],
+                            rescan_existing=payload["rescan_existing"],
+                            only_no_link=payload.get("only_no_link", False),
+                        )
+                    except Exception:
+                        had_error = True
+                        raise
+                    finally:
+                        close_browser_now(preserve_message=True, keep_status=had_error)
             except Exception as exc:
                 self._log(f"Fout tijdens uitvoeren: {exc}", "error")
                 self._update_state(status="error", mode=None)
@@ -582,7 +635,7 @@ class ScannerManager:
             cur_url = page.url.lower()
             if "signin" in cur_url or "login" in cur_url:
                 self._log(
-                    "Je bent nog niet ingelogd op SoundCloud. Log eerst in via het browservenster en start de scan opnieuw.",
+                    "Je bent nog niet ingelogd op SoundCloud. Klik eerst op 'Preview Login' om in te loggen, sluit dat venster en start de scan opnieuw.",
                     "warn",
                 )
                 self._update_state(status="idle", mode=None)

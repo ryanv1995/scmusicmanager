@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "SC Download-account Autofill",
-  "version": "1.12.1",
-  "description": "Vult naam, e-mail en comment-tekst automatisch in, dempt de download-browser, koppelt parallelle downloads exact terug, sluit alleen social-popups (Instagram/TikTok/enz.) na 10s en sluit het download-tabblad pas na voltooide download.",
+  "name": "SC Download-account Autofill & Knop-Highlight",
+  "version": "2.2.4",
+  "description": "Vult naam, e-mail en comment automatisch in, licht klikbare gate-knoppen visueel op, dempt de download-browser, koppelt parallelle downloads en sluit social-popups en voltooide download-tabs automatisch.",
   "permissions": [
     "scripting",
     "activeTab",
@@ -16,7 +16,8 @@
     "https://*/*"
   ],
   "action": {
-    "default_title": "E-mailadres & comment nu invullen (Download-account)"
+    "default_title": "SC Download-browser (Pauzeren / Instellingen)",
+    "default_popup": "popup.html"
   },
   "background": {
     "service_worker": "background.js"
@@ -24,7 +25,7 @@
   "content_scripts": [
     {
       "matches": ["http://*/*", "https://*/*"],
-      "js": ["config.js", "content.js"],
+      "js": ["config.js", "content.js", "highlighter.js"],
       "run_at": "document_idle",
       "all_frames": true
     }

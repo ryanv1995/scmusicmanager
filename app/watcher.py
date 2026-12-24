@@ -639,6 +639,83 @@ def restore_deleted_track_file(file_id: int) -> dict[str, Any]:
     return {"file": updated_tf, "restored": restored, "message": msg}
 
 
+def permanently_delete_track(track_id: int) -> dict[str, Any]:
+    """Permanently delete a track from SQLite and remove all its files from disk (archive/music)."""
+    track = db.get_track(track_id)
+    if not track:
+        raise ValueError("Track niet gevonden.")
+
+    subitems = db.list_track_files(track_id)
+    paths_to_remove: list[Path] = []
+    seen: set[str] = set()
+
+    for tf in subitems:
+        fp = (tf.get("file_path") or "").strip()
+        if fp and fp not in seen:
+            seen.add(fp)
+            paths_to_remove.append(Path(fp))
+
+    for p in db.get_track_local_files(track):
+        ps = str(p)
+        if ps not in seen:
+            seen.add(ps)
+            paths_to_remove.append(p)
+
+    deleted_files = 0
+    for p in paths_to_remove:
+        if p.is_file():
+            try:
+                p.unlink()
+                deleted_files += 1
+            except OSError:
+                pass
+
+    db.delete_track(track_id)
+    label = f"{track.get('artist') or ''} - {track.get('title') or track.get('track_url') or track_id}".strip(" -")
+    msg = (
+        f"'{label}' definitief verwijderd ({deleted_files} bestand(en) gewist)."
+        if deleted_files
+        else f"'{label}' definitief uit het overzicht verwijderd."
+    )
+    return {"deleted_files": deleted_files, "message": msg}
+
+
+def permanently_delete_track_file(file_id: int) -> dict[str, Any]:
+    """Permanently delete a single subitem file from disk and SQLite."""
+    tf = db.get_track_file(file_id)
+    if not tf:
+        raise ValueError("Bestand niet gevonden.")
+
+    track_id = tf["track_id"]
+    filename = tf.get("filename") or Path(tf["file_path"]).name
+    src = Path(tf["file_path"])
+    deleted_disk = False
+    if src.is_file():
+        try:
+            src.unlink()
+            deleted_disk = True
+        except OSError:
+            pass
+
+    db.delete_track_file_record(file_id)
+
+    remaining = db.list_track_files(track_id)
+    remaining_paths = [f["file_path"] for f in remaining]
+    ref = (
+        remaining_paths[0]
+        if len(remaining_paths) == 1
+        else (f"{len(remaining_paths)} bestanden" if remaining_paths else "")
+    )
+    db.update_track(track_id, local_file_path=ref, local_files=remaining_paths)
+
+    msg = (
+        f"'{filename}' definitief van schijf verwijderd."
+        if deleted_disk
+        else f"'{filename}' definitief uit het overzicht verwijderd."
+    )
+    return {"deleted_file": deleted_disk, "message": msg}
+
+
 def get_track_target_dir(track: dict[str, Any]) -> Path:
     """Return music/<playlist_folder> if the track is in a playlist, else music/ root."""
     music_dir = _get_music_dir()
@@ -1502,7 +1579,41 @@ class DownloadWatcherManager:
         self._unmatched_files: deque[dict[str, Any]] = deque(maxlen=25)
         self._active_browser_downloads: list[dict[str, Any]] = []
         self._active_downloads_updated_at: float = 0.0
+        self._recent_processed: dict[tuple[str, int], float] = {}
         self._last_notice: dict[str, Any] | None = None
+
+    @staticmethod
+    def _normalize_download_base_name(path: Path) -> str:
+        stem = re.sub(r"\s*\(\d+\)\s*$", "", path.stem).strip().lower()
+        return f"{stem}{path.suffix.lower()}"
+
+    def _is_recent_duplicate(self, path: Path, window_sec: float = 90.0) -> bool:
+        try:
+            size = path.stat().st_size
+        except OSError:
+            return False
+        if size <= 0:
+            return False
+        sig = (self._normalize_download_base_name(path), size)
+        now = time.time()
+        with self._lock:
+            # Prune old entries
+            expired = [k for k, ts in self._recent_processed.items() if now - ts > window_sec]
+            for k in expired:
+                self._recent_processed.pop(k, None)
+            prev_ts = self._recent_processed.get(sig)
+            return prev_ts is not None and (now - prev_ts) <= window_sec
+
+    def _remember_processed(self, path: Path) -> None:
+        try:
+            size = path.stat().st_size
+        except OSError:
+            return
+        if size <= 0:
+            return
+        sig = (self._normalize_download_base_name(path), size)
+        with self._lock:
+            self._recent_processed[sig] = time.time()
 
     def set_redirect_handler(self, handler: Any) -> None:
         self._on_redirect_url = handler
@@ -1828,6 +1939,13 @@ class DownloadWatcherManager:
         if suffix in TEMP_SUFFIXES or suffix not in WATCHED_EXTENSIONS:
             return {"ok": True, "matched": False, "message": "Geen audiobestand of zip."}
 
+        if self._is_recent_duplicate(path):
+            try:
+                path.unlink()
+            except OSError:
+                pass
+            return {"ok": True, "matched": False, "duplicate": True, "message": f"Dubbele download overgeslagen: {path.name}"}
+
         key = str(path.resolve())
         with self._lock:
             open_ids = list(self._open_tracks.keys())
@@ -1872,6 +1990,13 @@ class DownloadWatcherManager:
         try:
             if not _wait_until_file_ready(path):
                 return
+            if self._is_recent_duplicate(path):
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
+                return
+            self._remember_processed(path)
             ok, msg, target = organize_file_for_track(
                 path, track_id, on_redirect_url=self._handle_zip_redirect
             )
@@ -1923,6 +2048,21 @@ class DownloadWatcherManager:
             if not path.exists():
                 return
 
+            if self._is_recent_duplicate(path):
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
+                with self._lock:
+                    self._last_notice = {
+                        "ok": True,
+                        "track_id": None,
+                        "message": f"Dubbele download overgeslagen en opgeruimd: {path.name}",
+                        "target_path": None,
+                        "timestamp": time.time(),
+                    }
+                return
+
             settings = db.get_settings()
             auto_organize = settings.get("auto_organize", "true").lower() == "true"
 
@@ -1936,6 +2076,7 @@ class DownloadWatcherManager:
             )
 
             if matched_tid is not None:
+                self._remember_processed(path)
                 ok, msg, target = organize_file_for_track(
                     path, matched_tid, on_redirect_url=self._handle_zip_redirect
                 )

@@ -41,6 +41,8 @@ from app.watcher import (
     ensure_playlist_folder,
     move_single_track_file_to_playlist,
     move_track_to_playlist,
+    permanently_delete_track,
+    permanently_delete_track_file,
     rename_playlist_with_folder,
     restore_deleted_track,
     restore_deleted_track_file,
@@ -81,6 +83,9 @@ def _sync_autofill_extension_config() -> None:
         "auto_close_download_tab": settings.get("auto_close_download_tab", "true").lower() == "true",
         "minimize_browser_on_download": settings.get("minimize_browser_on_download", "true").lower() == "true",
         "mute_business_browser": settings.get("mute_business_browser", "true").lower() == "true",
+        "highlight_buttons": settings.get("highlight_buttons", "true").lower() == "true",
+        "focus_auth_tab": settings.get("focus_auth_tab", "true").lower() == "true",
+        "block_duplicate_downloads": settings.get("block_duplicate_downloads", "true").lower() == "true",
     }
     config_js = f"window.__SC_AUTOFILL_CONFIG__ = {json.dumps(cfg, indent=2)};\n"
     try:
@@ -124,6 +129,7 @@ class TrackUpdateRequest(BaseModel):
     status: str | None = None
     notes: str | None = None
     playlist_id: int | None = None
+    download_url: str | None = None
 
 
 class PlaylistRequest(BaseModel):
@@ -131,6 +137,12 @@ class PlaylistRequest(BaseModel):
 
 
 class TrackFileUpdateRequest(BaseModel):
+    playlist_id: int | None = None
+
+
+class BulkPlaylistMoveRequest(BaseModel):
+    track_ids: list[int] = []
+    file_ids: list[int] = []
     playlist_id: int | None = None
 
 
@@ -219,6 +231,9 @@ class SettingsUpdateRequest(BaseModel):
     auto_close_download_tab: bool | None = None
     minimize_browser_on_download: bool | None = None
     mute_business_browser: bool | None = None
+    highlight_buttons: bool | None = None
+    focus_auth_tab: bool | None = None
+    block_duplicate_downloads: bool | None = None
     github_repo: str | None = None
     check_updates_on_start: bool | None = None
 
@@ -426,8 +441,15 @@ def api_update_track(track_id: int, body: TrackUpdateRequest) -> dict[str, Any]:
             updated, moved_files = move_track_to_playlist(track_id, body.playlist_id)
             if updated is None:
                 raise HTTPException(status_code=404, detail="Track niet gevonden.")
-        if body.status is not None or body.notes is not None:
-            updated = db.update_track(track_id, status=body.status, notes=body.notes)
+        has_dl_url = "download_url" in body.model_fields_set
+        if body.status is not None or body.notes is not None or has_dl_url:
+            updated = db.update_track(
+                track_id,
+                status=body.status,
+                notes=body.notes,
+                download_url=body.download_url,
+                update_download_url=has_dl_url,
+            )
         elif updated is None:
             updated = db.get_track(track_id)
     except ValueError as exc:
@@ -436,6 +458,54 @@ def api_update_track(track_id: int, body: TrackUpdateRequest) -> dict[str, Any]:
     if not updated:
         raise HTTPException(status_code=404, detail="Track niet gevonden.")
     return {"track": updated, "moved_files": moved_files}
+
+
+@app.post("/api/tracks/playlist/bulk")
+def api_bulk_move_to_playlist(body: BulkPlaylistMoveRequest) -> dict[str, Any]:
+    track_ids = [int(tid) for tid in dict.fromkeys(body.track_ids) if int(tid) > 0]
+    file_ids = [int(fid) for fid in dict.fromkeys(body.file_ids) if int(fid) > 0]
+    if not track_ids and not file_ids:
+        raise HTTPException(status_code=400, detail="Geen tracks of bestanden geselecteerd.")
+
+    pl_name = "Import"
+    if body.playlist_id is not None:
+        pl = db.get_playlist(int(body.playlist_id))
+        if not pl:
+            raise HTTPException(status_code=404, detail="Playlist niet gevonden.")
+        pl_name = pl["name"]
+
+    moved_tracks = 0
+    moved_subfiles = 0
+    total_moved_files = 0
+    track_id_set = set(track_ids)
+
+    try:
+        for tid in track_ids:
+            updated, moved = move_track_to_playlist(tid, body.playlist_id)
+            if updated is not None:
+                moved_tracks += 1
+                total_moved_files += moved
+
+        for fid in file_ids:
+            sub = db.get_track_file(fid)
+            if not sub or sub.get("track_id") in track_id_set:
+                continue
+            updated_f, moved = move_single_track_file_to_playlist(fid, body.playlist_id)
+            if updated_f is not None:
+                moved_subfiles += 1
+                if moved:
+                    total_moved_files += 1
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return {
+        "ok": True,
+        "playlist_id": body.playlist_id,
+        "playlist_name": pl_name,
+        "moved_tracks": moved_tracks,
+        "moved_subfiles": moved_subfiles,
+        "moved_files": total_moved_files,
+    }
 
 
 AUDIO_MEDIA_TYPES: dict[str, str] = {
@@ -503,6 +573,15 @@ def api_restore_track(track_id: int) -> dict[str, Any]:
     return {"ok": True, **res}
 
 
+@app.delete("/api/tracks/{track_id}/permanent")
+def api_permanently_delete_track(track_id: int) -> dict[str, Any]:
+    try:
+        res = permanently_delete_track(track_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"ok": True, **res}
+
+
 @app.post("/api/track-files/{file_id}/delete")
 def api_archive_or_delete_track_file(file_id: int) -> dict[str, Any]:
     try:
@@ -516,6 +595,15 @@ def api_archive_or_delete_track_file(file_id: int) -> dict[str, Any]:
 def api_restore_track_file(file_id: int) -> dict[str, Any]:
     try:
         res = restore_deleted_track_file(file_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"ok": True, **res}
+
+
+@app.delete("/api/track-files/{file_id}/permanent")
+def api_permanently_delete_track_file(file_id: int) -> dict[str, Any]:
+    try:
+        res = permanently_delete_track_file(file_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {"ok": True, **res}
@@ -1023,6 +1111,9 @@ def api_autofill_config() -> dict[str, Any]:
         "auto_close_download_tab": settings.get("auto_close_download_tab", "true").lower() == "true",
         "minimize_browser_on_download": settings.get("minimize_browser_on_download", "true").lower() == "true",
         "mute_business_browser": settings.get("mute_business_browser", "true").lower() == "true",
+        "highlight_buttons": settings.get("highlight_buttons", "true").lower() == "true",
+        "focus_auth_tab": settings.get("focus_auth_tab", "true").lower() == "true",
+        "block_duplicate_downloads": settings.get("block_duplicate_downloads", "true").lower() == "true",
         "extension_dir": str(AUTOFILL_EXT_DIR),
     }
 
@@ -1050,6 +1141,9 @@ def api_update_settings(body: SettingsUpdateRequest) -> dict[str, str]:
             "auto_close_download_tab",
             "minimize_browser_on_download",
             "mute_business_browser",
+            "highlight_buttons",
+            "focus_auth_tab",
+            "block_duplicate_downloads",
         )
     ):
         _sync_autofill_extension_config()
@@ -1074,6 +1168,20 @@ def api_open_music_folder() -> dict[str, Any]:
     else:
         subprocess.Popen(["xdg-open", str(music_dir)])
     return {"ok": True, "path": str(music_dir)}
+
+
+@app.post("/api/open-downloads-folder")
+def api_open_downloads_folder() -> dict[str, Any]:
+    settings = db.get_settings()
+    downloads_dir = Path(settings.get("downloads_dir") or db.DEFAULT_SETTINGS["downloads_dir"])
+    downloads_dir.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "darwin":
+        subprocess.Popen(["open", str(downloads_dir)])
+    elif hasattr(os, "startfile"):
+        os.startfile(str(downloads_dir))
+    else:
+        subprocess.Popen(["xdg-open", str(downloads_dir)])
+    return {"ok": True, "path": str(downloads_dir)}
 
 
 def _reveal_path_in_explorer(target: Path) -> tuple[str, bool]:

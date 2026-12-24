@@ -120,6 +120,23 @@
   let activeEmail = "";
   let activeComment = "";
   let mainWorldRequested = false;
+  let autofillPaused = false;
+
+  const PAUSE_KEY = "sc_ext_pause_state";
+  function applyPauseObj(obj) {
+    autofillPaused = Boolean(obj && (obj.pausedAll || obj.pauseAutofill));
+  }
+  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+    chrome.storage.local.get(PAUSE_KEY, (raw) => {
+      if (raw && raw[PAUSE_KEY]) applyPauseObj(raw[PAUSE_KEY]);
+    });
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "local" && changes[PAUSE_KEY]) {
+        applyPauseObj(changes[PAUSE_KEY].newValue);
+        if (!autofillPaused) triggerFill();
+      }
+    });
+  }
 
   function isConsentCheckboxUsable(el) {
     if (!el || el.tagName !== "INPUT" || (el.type || "").toLowerCase() !== "checkbox") return false;
@@ -234,6 +251,7 @@
   }
 
   function triggerFill() {
+    if (autofillPaused) return;
     if (!activeName && !activeEmail && !activeComment) return;
     if (!hasEmptyVisibleTarget()) return;
 
@@ -263,6 +281,7 @@
     fillFallbackIsolated();
   }
 
+
   function startWithConfig(cfg) {
     if (!cfg || !cfg.enabled) return;
     activeName = String(cfg.name || "").trim();
@@ -272,8 +291,17 @@
 
     triggerFill();
 
+    let mutationTimer = null;
+    const scheduleTriggerFill = () => {
+      if (mutationTimer) return;
+      mutationTimer = setTimeout(() => {
+        mutationTimer = null;
+        triggerFill();
+      }, 180);
+    };
+
     const observer = new MutationObserver(() => {
-      triggerFill();
+      scheduleTriggerFill();
     });
     if (document.body) {
       observer.observe(document.body, {
@@ -287,7 +315,9 @@
     // Catch inputs revealed after clicks or focus changes in SPA modals
     document.addEventListener("focusin", triggerFill, true);
     document.addEventListener("click", () => setTimeout(triggerFill, 200), true);
-    setInterval(triggerFill, 1000);
+    setInterval(() => {
+      triggerFill();
+    }, 1000);
   }
 
   const fallbackConfig = window.__SC_AUTOFILL_CONFIG__ || {

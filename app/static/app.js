@@ -3,17 +3,18 @@ const VOLUME_STORAGE_KEY = "sc_manager_volume_v1";
 const COLUMN_LAYOUT_STORAGE_KEY = "sc_manager_col_layouts_v1";
 
 const TABLE_COLUMNS = [
+  { key: "select", label: "Selectie", defaultWidth: 30, minWidth: 26 },
   { key: "idx", label: "#", defaultWidth: 38, minWidth: 28 },
   { key: "play", label: "Afspelen", defaultWidth: 28, minWidth: 26 },
   { key: "art", label: "Artwork", defaultWidth: 34, minWidth: 30 },
   { key: "title", label: "Track Title", defaultWidth: 320, minWidth: 110, flex: true },
   { key: "artist", label: "Artist", defaultWidth: 180, minWidth: 65 },
-  { key: "playlist", label: "Playlist", defaultWidth: 122, minWidth: 65 },
+  { key: "playlist", label: "Playlist", defaultWidth: 118, minWidth: 65 },
   { key: "import_date", label: "Import", defaultWidth: 86, minWidth: 60 },
   { key: "download_date", label: "Gedownload", defaultWidth: 86, minWidth: 60 },
   { key: "gate", label: "Gate", defaultWidth: 96, minWidth: 60 },
   { key: "status", label: "Status", defaultWidth: 118, minWidth: 70 },
-  { key: "del", label: "Verwijderen", defaultWidth: 32, minWidth: 26 },
+  { key: "del", label: "Verwijderen", defaultWidth: 48, minWidth: 36 },
 ];
 
 const state = {
@@ -22,6 +23,9 @@ const state = {
   selectedStatuses: [], // multi-select statuses (empty = all)
   selectedLinkTypes: [], // multi-select link types (empty = all)
   selectedRowId: null,
+  selectedTrackIds: new Set(),
+  selectedFileIds: new Set(),
+  lastSelectedTrackId: null,
   expandedTrackIds: new Set(),
   tracks: [],
   domains: [],
@@ -303,6 +307,132 @@ function showToast(message, type = "info") {
   setTimeout(() => el.remove(), 4200);
 }
 
+function showBusyToast(message) {
+  const container = document.getElementById("toastContainer");
+  const el = document.createElement("div");
+  el.className = "toast busy";
+  const spinner = document.createElement("span");
+  spinner.className = "rb-toast-spinner";
+  const textEl = document.createElement("span");
+  textEl.textContent = message;
+  el.appendChild(spinner);
+  el.appendChild(textEl);
+  container.appendChild(el);
+  return {
+    update(newMsg) {
+      textEl.textContent = newMsg;
+    },
+    close() {
+      el.remove();
+    },
+  };
+}
+
+let activeDialogResolver = null;
+
+function openAppDialog({
+  title = "Bevestigen",
+  message = "",
+  confirmText = "Bevestigen",
+  cancelText = "Annuleren",
+  danger = false,
+  mode = "confirm", // "confirm" | "prompt"
+  defaultValue = "",
+  placeholder = "",
+}) {
+  return new Promise((resolve) => {
+    const modal = document.getElementById("appDialogModal");
+    const titleEl = document.getElementById("appDialogTitle");
+    const msgEl = document.getElementById("appDialogMessage");
+    const inputWrap = document.getElementById("appDialogInputWrap");
+    const inputEl = document.getElementById("appDialogInput");
+    const btnCancel = document.getElementById("btnAppDialogCancel");
+    const btnConfirm = document.getElementById("btnAppDialogConfirm");
+    const btnClose = document.getElementById("btnCloseAppDialog");
+
+    if (activeDialogResolver) {
+      activeDialogResolver(mode === "prompt" ? null : false);
+    }
+
+    titleEl.textContent = title;
+    msgEl.textContent = message;
+    btnCancel.textContent = cancelText;
+    btnConfirm.textContent = confirmText;
+    btnConfirm.className = danger ? "rb-btn rb-btn-danger-solid" : "rb-btn rb-btn-blue";
+
+    if (mode === "prompt") {
+      inputWrap.classList.remove("hidden");
+      inputEl.value = defaultValue;
+      inputEl.placeholder = placeholder;
+    } else {
+      inputWrap.classList.add("hidden");
+      inputEl.value = "";
+    }
+
+    const cleanup = () => {
+      modal.classList.add("hidden");
+      btnCancel.removeEventListener("click", onCancel);
+      btnClose.removeEventListener("click", onCancel);
+      btnConfirm.removeEventListener("click", onConfirm);
+      modal.removeEventListener("click", onBackdrop);
+      document.removeEventListener("keydown", onKeyDown, true);
+      activeDialogResolver = null;
+    };
+
+    const onCancel = () => {
+      cleanup();
+      resolve(mode === "prompt" ? null : false);
+    };
+
+    const onConfirm = () => {
+      const val = mode === "prompt" ? inputEl.value : true;
+      cleanup();
+      resolve(val);
+    };
+
+    const onBackdrop = (e) => {
+      if (e.target === modal) onCancel();
+    };
+
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        onCancel();
+      } else if (e.key === "Enter" && (mode === "prompt" || document.activeElement !== btnCancel)) {
+        e.preventDefault();
+        e.stopPropagation();
+        onConfirm();
+      }
+    };
+
+    activeDialogResolver = resolve;
+    btnCancel.addEventListener("click", onCancel);
+    btnClose.addEventListener("click", onCancel);
+    btnConfirm.addEventListener("click", onConfirm);
+    modal.addEventListener("click", onBackdrop);
+    document.addEventListener("keydown", onKeyDown, true);
+
+    modal.classList.remove("hidden");
+    if (mode === "prompt") {
+      setTimeout(() => {
+        inputEl.focus();
+        inputEl.select();
+      }, 20);
+    } else {
+      setTimeout(() => btnConfirm.focus(), 20);
+    }
+  });
+}
+
+function showConfirmModal(opts) {
+  return openAppDialog({ ...opts, mode: "confirm" });
+}
+
+function showPromptModal(opts) {
+  return openAppDialog({ ...opts, mode: "prompt" });
+}
+
 // ---------- Data Loading ----------
 
 async function refreshAll() {
@@ -375,6 +505,188 @@ async function loadTracks() {
 
 // ---------- Rendering ----------
 
+function getMultiSelectionCount() {
+  return state.selectedTrackIds.size + state.selectedFileIds.size;
+}
+
+function clearMultiSelection() {
+  state.selectedTrackIds.clear();
+  state.selectedFileIds.clear();
+  state.lastSelectedTrackId = null;
+  syncSelectionUI();
+}
+
+function syncSelectionUI() {
+  const totalSel = getMultiSelectionCount();
+  const bar = document.getElementById("selectionBar");
+  const countEl = document.getElementById("selectionCountLabel");
+  if (bar && countEl) {
+    if (totalSel > 0) {
+      countEl.textContent = `${totalSel} geselecteerd`;
+      bar.classList.remove("hidden");
+    } else {
+      bar.classList.add("hidden");
+    }
+  }
+
+  const selectableTracks = state.tracks.filter((t) => t.status !== "verwijderd");
+  const selectedVisibleTracks = selectableTracks.filter((t) => state.selectedTrackIds.has(t.id));
+  const btnAll = document.getElementById("btnSelectAllTracks");
+  if (btnAll) {
+    btnAll.classList.remove("is-checked", "is-indeterminate");
+    if (selectableTracks.length > 0 && selectedVisibleTracks.length === selectableTracks.length) {
+      btnAll.classList.add("is-checked");
+    } else if (selectedVisibleTracks.length > 0 || state.selectedFileIds.size > 0) {
+      btnAll.classList.add("is-indeterminate");
+    }
+  }
+
+  const tbody = document.getElementById("tracksList");
+  if (!tbody) return;
+  tbody.querySelectorAll("tr[data-track-id]").forEach((tr) => {
+    const tid = Number(tr.dataset.trackId);
+    const checked = state.selectedTrackIds.has(tid);
+    tr.classList.toggle("is-multi-selected", checked);
+    const btn = tr.querySelector(".btn-select-track");
+    if (btn) btn.classList.toggle("is-checked", checked);
+  });
+  tbody.querySelectorAll("tr[data-file-id]").forEach((tr) => {
+    const fid = Number(tr.dataset.fileId);
+    const checked = state.selectedFileIds.has(fid);
+    tr.classList.toggle("is-multi-selected", checked);
+    const btn = tr.querySelector(".btn-select-subfile");
+    if (btn) btn.classList.toggle("is-checked", checked);
+  });
+}
+
+function toggleTrackSelection(trackId, shiftKey = false) {
+  const selectable = state.tracks.filter((t) => t.status !== "verwijderd");
+  if (shiftKey && state.lastSelectedTrackId !== null) {
+    const idxA = selectable.findIndex((t) => t.id === state.lastSelectedTrackId);
+    const idxB = selectable.findIndex((t) => t.id === trackId);
+    if (idxA !== -1 && idxB !== -1) {
+      const [start, end] = idxA < idxB ? [idxA, idxB] : [idxB, idxA];
+      const shouldSelect = !state.selectedTrackIds.has(trackId);
+      for (let i = start; i <= end; i += 1) {
+        if (shouldSelect) state.selectedTrackIds.add(selectable[i].id);
+        else state.selectedTrackIds.delete(selectable[i].id);
+      }
+      state.lastSelectedTrackId = trackId;
+      syncSelectionUI();
+      return;
+    }
+  }
+  if (state.selectedTrackIds.has(trackId)) {
+    state.selectedTrackIds.delete(trackId);
+  } else {
+    state.selectedTrackIds.add(trackId);
+  }
+  state.lastSelectedTrackId = trackId;
+  syncSelectionUI();
+}
+
+function toggleFileSelection(fileId) {
+  if (state.selectedFileIds.has(fileId)) {
+    state.selectedFileIds.delete(fileId);
+  } else {
+    state.selectedFileIds.add(fileId);
+  }
+  syncSelectionUI();
+}
+
+function toggleSelectAllVisible() {
+  const selectable = state.tracks.filter((t) => t.status !== "verwijderd");
+  const allSelected =
+    selectable.length > 0 && selectable.every((t) => state.selectedTrackIds.has(t.id));
+  if (allSelected) {
+    state.selectedTrackIds.clear();
+    state.selectedFileIds.clear();
+    state.lastSelectedTrackId = null;
+  } else {
+    selectable.forEach((t) => state.selectedTrackIds.add(t.id));
+  }
+  syncSelectionUI();
+}
+
+function attachCustomDragGhost(e, label) {
+  if (!e.dataTransfer || !e.dataTransfer.setDragImage) return;
+  const ghost = document.createElement("div");
+  ghost.className = "rb-drag-ghost";
+  ghost.textContent = label;
+  document.body.appendChild(ghost);
+  e.dataTransfer.setDragImage(ghost, 14, 14);
+  setTimeout(() => ghost.remove(), 0);
+}
+
+async function assignSelectionToPlaylist(trackIds, fileIds, playlistId) {
+  const tids = Array.isArray(trackIds) ? trackIds : [];
+  const fids = Array.isArray(fileIds) ? fileIds : [];
+  if (!tids.length && !fids.length) return;
+  const targetPlObj =
+    playlistId !== null ? state.playlists.find((p) => p.id === playlistId) : null;
+  const targetPlLabel = targetPlObj ? targetPlObj.name : "Import";
+  const totalRequested = tids.length + fids.length;
+  const busy = showBusyToast(
+    `Bezig met verplaatsen van ${totalRequested} item(s) naar ${targetPlLabel}...`
+  );
+  try {
+    let plName = targetPlLabel;
+    let itemCount = 0;
+    let movedFiles = 0;
+    try {
+      const res = await api("/api/tracks/playlist/bulk", {
+        method: "POST",
+        body: JSON.stringify({
+          track_ids: tids,
+          file_ids: fids,
+          playlist_id: playlistId,
+        }),
+      });
+      plName = res.playlist_name || targetPlLabel;
+      itemCount = (res.moved_tracks || 0) + (res.moved_subfiles || 0);
+      movedFiles = res.moved_files || 0;
+    } catch (bulkErr) {
+      // Fallback if backend process was not restarted yet after adding bulk endpoint
+      if (!String(bulkErr.message || "").toLowerCase().includes("not found")) {
+        throw bulkErr;
+      }
+      const trackIdSet = new Set(tids);
+      let done = 0;
+      for (const tid of tids) {
+        done += 1;
+        busy.update(`Bezig met verplaatsen (${done}/${totalRequested}) naar ${targetPlLabel}...`);
+        const res = await api(`/api/tracks/${tid}`, {
+          method: "PATCH",
+          body: JSON.stringify({ playlist_id: playlistId }),
+        });
+        itemCount += 1;
+        movedFiles += res.moved_files || 0;
+      }
+      for (const fid of fids) {
+        done += 1;
+        const owner = state.tracks.find((t) => (t.files || []).some((f) => f.id === fid));
+        if (owner && trackIdSet.has(owner.id)) continue;
+        busy.update(`Bezig met verplaatsen (${done}/${totalRequested}) naar ${targetPlLabel}...`);
+        const res = await api(`/api/track-files/${fid}`, {
+          method: "PATCH",
+          body: JSON.stringify({ playlist_id: playlistId }),
+        });
+        itemCount += 1;
+        if (res && res.moved) movedFiles += 1;
+      }
+    }
+    const movedMsg =
+      movedFiles > 0 ? ` (${movedFiles} bestand(en) verplaatst)` : "";
+    showToast(`${itemCount} item(s) geplaatst in ${plName}${movedMsg}`, "success");
+    clearMultiSelection();
+    await refreshAll();
+  } catch (err) {
+    showToast(`Verplaatsen mislukt: ${err.message}`, "error");
+  } finally {
+    busy.close();
+  }
+}
+
 function attachPlaylistDropHandlers(el, targetPlaylistId) {
   el.addEventListener("dragover", (e) => {
     e.preventDefault();
@@ -388,6 +700,17 @@ function attachPlaylistDropHandlers(el, targetPlaylistId) {
     el.classList.remove("drag-over");
     const raw = e.dataTransfer ? e.dataTransfer.getData("text/plain") : "";
     if (!raw) return;
+    if (raw.startsWith("multi:")) {
+      try {
+        const parsed = JSON.parse(raw.slice(6));
+        await assignSelectionToPlaylist(
+          parsed.trackIds || [],
+          parsed.fileIds || [],
+          targetPlaylistId
+        );
+      } catch (_err) {}
+      return;
+    }
     if (raw.startsWith("file:")) {
       const fileId = Number(raw.slice(5));
       if (fileId) await assignSubfileToPlaylist(fileId, targetPlaylistId);
@@ -399,6 +722,10 @@ function attachPlaylistDropHandlers(el, targetPlaylistId) {
 }
 
 async function assignSubfileToPlaylist(fileId, playlistId) {
+  const targetPlObj =
+    playlistId !== null ? state.playlists.find((p) => p.id === playlistId) : null;
+  const targetPlLabel = targetPlObj ? targetPlObj.name : "Import";
+  const busy = showBusyToast(`Bezig met verplaatsen van bestand naar ${targetPlLabel}...`);
   try {
     const res = await api(`/api/track-files/${fileId}`, {
       method: "PATCH",
@@ -412,10 +739,16 @@ async function assignSubfileToPlaylist(fileId, playlistId) {
     await refreshAll();
   } catch (err) {
     showToast(`Bestand verplaatsen mislukt: ${err.message}`, "error");
+  } finally {
+    busy.close();
   }
 }
 
 async function assignTrackToPlaylist(trackId, playlistId) {
+  const targetPlObj =
+    playlistId !== null ? state.playlists.find((p) => p.id === playlistId) : null;
+  const targetPlLabel = targetPlObj ? targetPlObj.name : "Import";
+  const busy = showBusyToast(`Bezig met verplaatsen naar ${targetPlLabel}...`);
   try {
     const res = await api(`/api/tracks/${trackId}`, {
       method: "PATCH",
@@ -428,6 +761,8 @@ async function assignTrackToPlaylist(trackId, playlistId) {
     await refreshAll();
   } catch (err) {
     showToast(`Verplaatsen mislukt: ${err.message}`, "error");
+  } finally {
+    busy.close();
   }
 }
 
@@ -490,8 +825,15 @@ function renderPlaylistsSidebar(stats) {
       e.stopPropagation();
       const pid = Number(btn.dataset.id);
       const oldName = btn.dataset.name || "";
-      const newName = window.prompt("Nieuwe naam voor playlist:", oldName);
+      const newName = await showPromptModal({
+        title: "Playlist hernoemen",
+        message: "Voer een nieuwe naam in voor deze playlist (de mapnaam wordt automatisch bijgewerkt):",
+        defaultValue: oldName,
+        placeholder: "Playlistnaam...",
+        confirmText: "Opslaan",
+      });
       if (!newName || newName.trim() === oldName) return;
+      const busy = showBusyToast(`Bezig met hernoemen van playlist '${oldName}'...`);
       try {
         await api(`/api/playlists/${pid}`, {
           method: "PATCH",
@@ -501,6 +843,8 @@ function renderPlaylistsSidebar(stats) {
         await refreshAll();
       } catch (err) {
         showToast(err.message, "error");
+      } finally {
+        busy.close();
       }
     });
   });
@@ -510,9 +854,14 @@ function renderPlaylistsSidebar(stats) {
       e.stopPropagation();
       const pid = Number(btn.dataset.id);
       const name = btn.dataset.name || "";
-      if (!window.confirm(`Playlist '${name}' verwijderen? Bestanden worden netjes teruggezet naar music/.`)) {
-        return;
-      }
+      const ok = await showConfirmModal({
+        title: "Playlist verwijderen",
+        message: `Playlist '${name}' verwijderen? Alle bestanden uit deze map worden netjes teruggezet naar music/.`,
+        confirmText: "Verwijderen",
+        danger: true,
+      });
+      if (!ok) return;
+      const busy = showBusyToast(`Bezig met terugzetten van bestanden uit '${name}'...`);
       try {
         await api(`/api/playlists/${pid}`, { method: "DELETE" });
         if (state.selectedPlaylistId === pid) {
@@ -524,6 +873,8 @@ function renderPlaylistsSidebar(stats) {
         await refreshAll();
       } catch (err) {
         showToast(err.message, "error");
+      } finally {
+        busy.close();
       }
     });
   });
@@ -547,6 +898,10 @@ function renderTracks() {
       : "";
 
   if (!state.tracks.length) {
+    state.selectedTrackIds.clear();
+    state.selectedFileIds.clear();
+    state.lastSelectedTrackId = null;
+    syncSelectionUI();
     const visibleColCount = Math.max(1, TABLE_COLUMNS.length - getActiveColumnLayout().hidden.length);
     tbody.innerHTML = `
       <tr>
@@ -554,6 +909,22 @@ function renderTracks() {
       </tr>
     `;
     return;
+  }
+
+  // Prune selection to visible non-deleted items so hidden/filtered rows are never moved accidentally
+  const validTrackIds = new Set(state.tracks.filter((t) => t.status !== "verwijderd").map((t) => t.id));
+  const validFileIds = new Set();
+  state.tracks.forEach((t) => {
+    if (t.status === "verwijderd") return;
+    (t.files || []).forEach((f) => {
+      if (!f.is_deleted) validFileIds.add(f.id);
+    });
+  });
+  for (const tid of Array.from(state.selectedTrackIds)) {
+    if (!validTrackIds.has(tid)) state.selectedTrackIds.delete(tid);
+  }
+  for (const fid of Array.from(state.selectedFileIds)) {
+    if (!validFileIds.has(fid)) state.selectedFileIds.delete(fid);
   }
 
   const audioEl = document.getElementById("audioPlayer");
@@ -615,20 +986,16 @@ function renderTracks() {
         ? `<button class="rb-btn ${isOpen ? "rb-btn-blue" : ""} rb-btn-xs rb-gate-btn type-${escapeHtml(t.link_type)} btn-open-link" data-id="${t.id}" data-url="${escapeHtml(targetUrl)}" title="${escapeHtml(gateTitle)}" ${isDeleted ? "disabled" : ""}>Download</button>`
         : `<a class="rb-btn rb-btn-ghost rb-btn-xs" href="${escapeHtml(t.track_url)}" target="_blank" rel="noopener noreferrer" title="Open op SoundCloud">SC</a>`;
 
-      const plOptions = [
-        `<option value="">— Import —</option>`,
-        ...state.playlists.map(
-          (p) =>
-            `<option value="${p.id}" ${t.playlist_id === p.id ? "selected" : ""}>${escapeHtml(p.name)}</option>`
-        ),
-      ].join("");
-
       const actionDelBtn = isDeleted
-        ? `<button type="button" class="rb-restore-btn btn-restore-track" data-id="${t.id}" title="Track herstellen (zet archiefbestanden terug in music/)">${RESTORE_SVG}</button>`
+        ? `<span class="rb-del-actions"><button type="button" class="rb-restore-btn btn-restore-track" data-id="${t.id}" title="Track herstellen (zet archiefbestanden terug in music/)">${RESTORE_SVG}</button><button type="button" class="rb-del-btn rb-perm-del-btn btn-perm-delete-track" data-id="${t.id}" title="Definitief verwijderen (wist archiefbestanden én regel)">${TRASH_SVG}</button></span>`
         : `<button type="button" class="rb-del-btn btn-delete-track" data-id="${t.id}" title="Verwijderen (verplaatst naar archief indien ingeschakeld)">${TRASH_SVG}</button>`;
 
+      const isMultiSelected = state.selectedTrackIds.has(t.id);
+      const selectCellHtml = `<button type="button" class="rb-select-btn btn-select-track ${isMultiSelected ? "is-checked" : ""}" data-id="${t.id}" ${isDeleted ? "disabled" : ""} title="Track selecteren (Shift+klik voor bereik)" aria-label="Track selecteren"></button>`;
+
       const parentRowHtml = `
-        <tr draggable="${!isDeleted}" class="${isSelected ? "is-selected" : ""} ${isOpen ? "is-open-row" : ""} ${isDeleted ? "is-deleted" : ""}" data-track-id="${t.id}">
+        <tr draggable="${!isDeleted}" class="${isSelected ? "is-selected" : ""} ${isMultiSelected ? "is-multi-selected" : ""} ${isOpen ? "is-open-row" : ""} ${isDeleted ? "is-deleted" : ""}" data-track-id="${t.id}">
+          <td class="col-select" data-col="select">${selectCellHtml}</td>
           <td class="col-idx" data-col="idx">${t.like_index || t.id}</td>
           <td class="col-play" data-col="play">${playCellHtml}</td>
           <td class="col-art" data-col="art">${artHtml}</td>
@@ -636,11 +1003,7 @@ function renderTracks() {
             ${expandHtml}${missingBadgeHtml}<a class="rb-title-link" href="${escapeHtml(t.track_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t.title || t.track_url)}</a>
           </td>
           <td class="col-artist ${!isDeleted ? "artist-editable" : ""}" data-col="artist" data-tag-type="track" data-tag-id="${t.id}" title="${escapeHtml((t.artist ? t.artist + " — " : "") + "Klik om ID3-tags te bewerken")}">${escapeHtml(t.artist || "—")}</td>
-          <td class="col-playlist" data-col="playlist">
-            <select class="playlist-select ${t.playlist_id ? "has-playlist" : ""}" data-id="${t.id}" ${isDeleted ? "disabled" : ""} title="Kies playlist (verplaatst alle bestanden van deze track naar music/<playlist>/)">
-              ${plOptions}
-            </select>
-          </td>
+          <td class="col-playlist ${t.playlist_name ? "has-playlist-name" : ""}" data-col="playlist" title="${escapeHtml(t.playlist_name || "Import")}">${escapeHtml(t.playlist_name || "—")}</td>
           <td class="col-date" data-col="import_date" title="${escapeHtml(importDate.full)}">${escapeHtml(importDate.short)}</td>
           <td class="col-date" data-col="download_date" title="${escapeHtml(downloadDate.full)}">${escapeHtml(downloadDate.short)}</td>
           <td class="col-gate" data-col="gate">${directBtn} ${gateBtn}</td>
@@ -668,13 +1031,6 @@ function renderTracks() {
           const ext = (f.ext || "").toLowerCase();
           const mb = f.size_bytes ? `${(f.size_bytes / (1024 * 1024)).toFixed(1)} MB` : "—";
           const subDate = formatDateShort(f.created_at);
-          const subPlOptions = [
-            `<option value="">— Import —</option>`,
-            ...state.playlists.map(
-              (p) =>
-                `<option value="${p.id}" ${f.playlist_id === p.id ? "selected" : ""}>${escapeHtml(p.name)}</option>`
-            ),
-          ].join("");
           const zipLabel = f.source_zip ? f.source_zip : "Los bestand";
           const diskStatus = subDeleted
             ? `<span class="rb-sub-archived" title="${escapeHtml(f.file_path)}">${f.exists_on_disk ? "In archief" : "Verwijderd"}</span>`
@@ -688,21 +1044,20 @@ function renderTracks() {
               ? `<button type="button" class="rb-row-play-btn ${isSubPlaying ? "is-playing" : ""} btn-play-subfile" data-file-id="${f.id}" data-track-id="${t.id}" title="${isSubPlaying ? "Pauzeren" : "Afspelen"}">${isSubPlaying ? "&#10074;&#10074;" : "&#9654;"}</button>`
               : "";
           const subDelBtn = subDeleted
-            ? `<button type="button" class="rb-restore-btn btn-restore-subfile" data-file-id="${f.id}" title="Bestand herstellen naar music/">${RESTORE_SVG}</button>`
+            ? `<span class="rb-del-actions"><button type="button" class="rb-restore-btn btn-restore-subfile" data-file-id="${f.id}" title="Bestand herstellen naar music/">${RESTORE_SVG}</button><button type="button" class="rb-del-btn rb-perm-del-btn btn-perm-delete-subfile" data-file-id="${f.id}" title="Definitief verwijderen (wist archiefbestand én subitem)">${TRASH_SVG}</button></span>`
             : `<button type="button" class="rb-del-btn btn-delete-subfile" data-file-id="${f.id}" title="Alleen dit bestand verwijderen/archiveren">${TRASH_SVG}</button>`;
+          const isSubSelected = state.selectedFileIds.has(f.id);
+          const subSelectHtml = `<button type="button" class="rb-select-btn btn-select-subfile ${isSubSelected ? "is-checked" : ""}" data-file-id="${f.id}" ${subDeleted ? "disabled" : ""} title="Subitem selecteren" aria-label="Subitem selecteren"></button>`;
 
           return `
-            <tr draggable="${!subDeleted}" class="rb-subrow ${subDeleted ? "is-deleted" : ""}" data-file-id="${f.id}" data-parent-track-id="${t.id}">
+            <tr draggable="${!subDeleted}" class="rb-subrow ${isSubSelected ? "is-multi-selected" : ""} ${subDeleted ? "is-deleted" : ""}" data-file-id="${f.id}" data-parent-track-id="${t.id}">
+              <td class="col-select" data-col="select">${subSelectHtml}</td>
               <td class="col-idx rb-sub-tree" data-col="idx">&#9492;</td>
               <td class="col-play" data-col="play">${subPlayBtn}</td>
               <td class="col-art" data-col="art"><span class="rb-ext-badge ext-${escapeHtml(ext)}">${escapeHtml(ext || "?")}</span></td>
               <td class="col-title rb-sub-title" data-col="title" title="${escapeHtml(f.file_path)}">${escapeHtml(f.title || f.filename)}</td>
               <td class="col-artist ${!subDeleted ? "artist-editable" : ""}" data-col="artist" data-tag-type="file" data-tag-id="${f.id}" title="${escapeHtml((f.artist ? f.artist + " — " : "") + "Klik om ID3-tags van dit bestand te bewerken")}">${escapeHtml(f.artist || "—")}</td>
-              <td class="col-playlist" data-col="playlist">
-                <select class="playlist-select subfile-playlist-select ${f.playlist_id ? "has-playlist" : ""}" data-file-id="${f.id}" ${subDeleted ? "disabled" : ""} title="Verplaats alleen dit bestand naar een playlistmap">
-                  ${subPlOptions}
-                </select>
-              </td>
+              <td class="col-playlist ${f.playlist_name ? "has-playlist-name" : ""}" data-col="playlist" title="${escapeHtml(f.playlist_name || "Import")}">${escapeHtml(f.playlist_name || "—")}</td>
               <td class="col-date" data-col="import_date">${escapeHtml(mb)}</td>
               <td class="col-date" data-col="download_date" title="${escapeHtml(subDate.full)}">${escapeHtml(subDate.short)}</td>
               <td class="col-gate rb-sub-zip" data-col="gate" title="${escapeHtml(zipLabel)}">${escapeHtml(zipLabel)}</td>
@@ -723,19 +1078,25 @@ function renderTracks() {
       e.stopPropagation();
       const tid = Number(btn.dataset.id);
       const useArchive = state.settings.archive_deleted_files !== "false";
-      if (
-        !useArchive &&
-        !window.confirm("Archief staat uit: audiobestanden van deze track worden definitief verwijderd. Doorgaan?")
-      ) {
-        return;
+      if (!useArchive) {
+        const ok = await showConfirmModal({
+          title: "Track definitief verwijderen",
+          message: "Archief staat uit: audiobestanden van deze track worden definitief van schijf verwijderd. Doorgaan?",
+          confirmText: "Definitief verwijderen",
+          danger: true,
+        });
+        if (!ok) return;
       }
       if (state.player.key === `track:${tid}`) stopAudioPlayer();
+      const busy = showBusyToast(useArchive ? "Bezig met archiveren..." : "Bezig met verwijderen...");
       try {
         const res = await api(`/api/tracks/${tid}/delete`, { method: "POST" });
         showToast(res.message || "Track verwijderd.", "info");
         await refreshAll();
       } catch (err) {
         showToast(err.message, "error");
+      } finally {
+        busy.close();
       }
     });
   });
@@ -744,12 +1105,49 @@ function renderTracks() {
     btn.addEventListener("click", async (e) => {
       e.stopPropagation();
       const tid = Number(btn.dataset.id);
+      const busy = showBusyToast("Bezig met herstellen van bestanden naar music/...");
       try {
         const res = await api(`/api/tracks/${tid}/restore`, { method: "POST" });
         showToast(res.message || "Track hersteld.", "success");
         await refreshAll();
       } catch (err) {
         showToast(err.message, "error");
+      } finally {
+        busy.close();
+      }
+    });
+  });
+
+  tbody.querySelectorAll(".btn-perm-delete-track").forEach((btn) => {
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const tid = Number(btn.dataset.id);
+      const ok = await showConfirmModal({
+        title: "Definitief verwijderen",
+        message: "Weet je zeker dat je deze gearchiveerde track en bijbehorende bestanden definitief wilt verwijderen? Dit kan niet ongedaan worden gemaakt.",
+        confirmText: "Definitief verwijderen",
+        danger: true,
+      });
+      if (!ok) return;
+      if (state.player.key === `track:${tid}`) stopAudioPlayer();
+      const busy = showBusyToast("Bezig met definitief verwijderen...");
+      try {
+        let res;
+        try {
+          res = await api(`/api/tracks/${tid}/permanent`, { method: "DELETE" });
+        } catch (permErr) {
+          if (!String(permErr.message || "").toLowerCase().includes("not found")) {
+            throw permErr;
+          }
+          res = await api(`/api/tracks/${tid}`, { method: "DELETE" });
+        }
+        state.selectedTrackIds.delete(tid);
+        showToast((res && res.message) || "Track definitief uit het overzicht verwijderd.", "info");
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        busy.close();
       }
     });
   });
@@ -759,19 +1157,25 @@ function renderTracks() {
       e.stopPropagation();
       const fid = Number(btn.dataset.fileId);
       const useArchive = state.settings.archive_deleted_files !== "false";
-      if (
-        !useArchive &&
-        !window.confirm("Archief staat uit: dit audiobestand wordt definitief van schijf verwijderd. Doorgaan?")
-      ) {
-        return;
+      if (!useArchive) {
+        const ok = await showConfirmModal({
+          title: "Bestand definitief verwijderen",
+          message: "Archief staat uit: dit audiobestand wordt definitief van schijf verwijderd. Doorgaan?",
+          confirmText: "Definitief verwijderen",
+          danger: true,
+        });
+        if (!ok) return;
       }
       if (state.player.key === `file:${fid}`) stopAudioPlayer();
+      const busy = showBusyToast(useArchive ? "Bezig met archiveren..." : "Bezig met verwijderen...");
       try {
         const res = await api(`/api/track-files/${fid}/delete`, { method: "POST" });
         showToast(res.message || "Bestand verwijderd.", "info");
         await refreshAll();
       } catch (err) {
         showToast(err.message, "error");
+      } finally {
+        busy.close();
       }
     });
   });
@@ -780,12 +1184,49 @@ function renderTracks() {
     btn.addEventListener("click", async (e) => {
       e.stopPropagation();
       const fid = Number(btn.dataset.fileId);
+      const busy = showBusyToast("Bezig met herstellen van bestand naar music/...");
       try {
         const res = await api(`/api/track-files/${fid}/restore`, { method: "POST" });
         showToast(res.message || "Bestand hersteld.", "success");
         await refreshAll();
       } catch (err) {
         showToast(err.message, "error");
+      } finally {
+        busy.close();
+      }
+    });
+  });
+
+  tbody.querySelectorAll(".btn-perm-delete-subfile").forEach((btn) => {
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const fid = Number(btn.dataset.fileId);
+      const ok = await showConfirmModal({
+        title: "Bestand definitief verwijderen",
+        message: "Weet je zeker dat je dit gearchiveerde bestand definitief van schijf en uit het overzicht wilt verwijderen?",
+        confirmText: "Definitief verwijderen",
+        danger: true,
+      });
+      if (!ok) return;
+      if (state.player.key === `file:${fid}`) stopAudioPlayer();
+      const busy = showBusyToast("Bezig met definitief verwijderen...");
+      try {
+        let res;
+        try {
+          res = await api(`/api/track-files/${fid}/permanent`, { method: "DELETE" });
+        } catch (permErr) {
+          if (!String(permErr.message || "").toLowerCase().includes("not found")) {
+            throw permErr;
+          }
+          res = await api(`/api/track-files/${fid}/unlink`, { method: "DELETE" });
+        }
+        state.selectedFileIds.delete(fid);
+        showToast((res && res.message) || "Bestand definitief uit het overzicht verwijderd.", "info");
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        busy.close();
       }
     });
   });
@@ -877,11 +1318,34 @@ function renderTracks() {
     });
   });
 
-  // Row selection highlight + Double-click play + Drag-and-Drop onto Playlists
+  // Multi-select buttons on parent rows and subitems
+  tbody.querySelectorAll(".btn-select-track").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const tid = Number(btn.dataset.id);
+      if (tid) toggleTrackSelection(tid, e.shiftKey);
+    });
+  });
+
+  tbody.querySelectorAll(".btn-select-subfile").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const fid = Number(btn.dataset.fileId);
+      if (fid) toggleFileSelection(fid);
+    });
+  });
+
+  // Row selection highlight + Ctrl/Shift multi-select + Double-click play + Drag-and-Drop onto Playlists
   tbody.querySelectorAll("tr[data-track-id]").forEach((tr) => {
     const tid = Number(tr.dataset.trackId);
     tr.addEventListener("click", (e) => {
       if (e.target.closest("button, select, a")) return;
+      if (e.ctrlKey || e.metaKey || e.shiftKey) {
+        if (!tr.classList.contains("is-deleted")) {
+          toggleTrackSelection(tid, e.shiftKey);
+        }
+        return;
+      }
       state.selectedRowId = tid;
       tbody.querySelectorAll("tr.is-selected").forEach((el) => el.classList.remove("is-selected"));
       tr.classList.add("is-selected");
@@ -901,7 +1365,20 @@ function renderTracks() {
     tr.addEventListener("dragstart", (e) => {
       tr.classList.add("is-dragging");
       if (e.dataTransfer) {
-        e.dataTransfer.setData("text/plain", `track:${tid}`);
+        const multiCount = getMultiSelectionCount();
+        if (state.selectedTrackIds.has(tid) && multiCount > 1) {
+          e.dataTransfer.setData(
+            "text/plain",
+            "multi:" +
+              JSON.stringify({
+                trackIds: Array.from(state.selectedTrackIds),
+                fileIds: Array.from(state.selectedFileIds),
+              })
+          );
+          attachCustomDragGhost(e, `${multiCount} items verplaatsen`);
+        } else {
+          e.dataTransfer.setData("text/plain", `track:${tid}`);
+        }
         e.dataTransfer.effectAllowed = "move";
       }
     });
@@ -910,9 +1387,15 @@ function renderTracks() {
     });
   });
 
-  // Drag-and-Drop, double-click play & playlist dropdown for individual subitem files
+  // Drag-and-Drop, double-click play & multi-select for individual subitem files
   tbody.querySelectorAll("tr[data-file-id]").forEach((tr) => {
     const fid = Number(tr.dataset.fileId);
+    tr.addEventListener("click", (e) => {
+      if (e.target.closest("button, select, a")) return;
+      if ((e.ctrlKey || e.metaKey) && !tr.classList.contains("is-deleted")) {
+        toggleFileSelection(fid);
+      }
+    });
     tr.addEventListener("dblclick", (e) => {
       if (e.target.closest("button, select, a, .artist-editable")) return;
       const playBtn = tr.querySelector(".btn-play-subfile");
@@ -925,7 +1408,20 @@ function renderTracks() {
     tr.addEventListener("dragstart", (e) => {
       tr.classList.add("is-dragging");
       if (e.dataTransfer) {
-        e.dataTransfer.setData("text/plain", `file:${fid}`);
+        const multiCount = getMultiSelectionCount();
+        if (state.selectedFileIds.has(fid) && multiCount > 1) {
+          e.dataTransfer.setData(
+            "text/plain",
+            "multi:" +
+              JSON.stringify({
+                trackIds: Array.from(state.selectedTrackIds),
+                fileIds: Array.from(state.selectedFileIds),
+              })
+          );
+          attachCustomDragGhost(e, `${multiCount} items verplaatsen`);
+        } else {
+          e.dataTransfer.setData("text/plain", `file:${fid}`);
+        }
         e.dataTransfer.effectAllowed = "move";
       }
     });
@@ -934,21 +1430,7 @@ function renderTracks() {
     });
   });
 
-  tbody.querySelectorAll(".subfile-playlist-select").forEach((sel) => {
-    sel.addEventListener("change", async () => {
-      const fid = Number(sel.dataset.fileId);
-      const pid = sel.value ? Number(sel.value) : null;
-      await assignSubfileToPlaylist(fid, pid);
-    });
-  });
-
-  tbody.querySelectorAll(".playlist-select:not(.subfile-playlist-select)").forEach((sel) => {
-    sel.addEventListener("change", async () => {
-      const tid = Number(sel.dataset.id);
-      const pid = sel.value ? Number(sel.value) : null;
-      await assignTrackToPlaylist(tid, pid);
-    });
-  });
+  syncSelectionUI();
 
   tbody.querySelectorAll(".status-select").forEach((sel) => {
     sel.addEventListener("change", async () => {
@@ -1599,11 +2081,13 @@ async function openSettingsModal() {
     document.getElementById("setAutoClosePopupSeconds").value = s.auto_close_popup_seconds || "10";
     document.getElementById("setAutoCloseDownloadTab").checked = s.auto_close_download_tab !== "false";
     document.getElementById("setMinimizeOnDownload").checked = s.minimize_browser_on_download !== "false";
+    document.getElementById("setHighlightButtons").checked = s.highlight_buttons !== "false";
+    document.getElementById("setFocusAuthTab").checked = s.focus_auth_tab !== "false";
+    document.getElementById("setBlockDuplicateDownloads").checked = s.block_duplicate_downloads !== "false";
 
     document.getElementById("setScanOpenTrackPages").checked = s.scan_open_track_pages !== "false";
     document.getElementById("setDelayMs").value = s.scan_delay_ms || "1200";
     document.getElementById("setCheckUpdatesOnStart").checked = s.check_updates_on_start !== "false";
-    document.getElementById("setGithubRepo").value = s.github_repo || "ryanv1995/scmusicmanager";
     document.getElementById("settingsModal").classList.remove("hidden");
   } catch (err) {
     showToast(`Instellingen laden mislukt: ${err.message}`, "error");
@@ -1748,7 +2232,9 @@ function getActiveColumnLayout() {
     state.columnLayouts[key] = { hidden: [], widths: {} };
   }
   const entry = state.columnLayouts[key];
+  const validKeys = new Set(TABLE_COLUMNS.map((c) => c.key));
   if (!Array.isArray(entry.hidden)) entry.hidden = [];
+  else entry.hidden = entry.hidden.filter((k) => validKeys.has(k));
   if (!entry.widths || typeof entry.widths !== "object") entry.widths = {};
   return entry;
 }
@@ -2041,12 +2527,44 @@ async function revealInExplorer(targetType, targetId) {
   }
 }
 
+async function editTrackDownloadUrl(trackId) {
+  const track = state.tracks.find((x) => x.id === trackId);
+  if (!track) return;
+  const currentUrl = track.decoded_url || track.raw_buy_url || "";
+  const newUrl = await showPromptModal({
+    title: "Download-URL bewerken",
+    message:
+      "Pas de URL van de Download-knop aan (bijv. Hypeddit, Droploud, Dropbox of gate.sc-link). Laat het veld leeg om de link te wissen:",
+    defaultValue: currentUrl,
+    placeholder: "https://...",
+    confirmText: "Opslaan",
+  });
+  if (newUrl === null) return;
+  const trimmed = newUrl.trim();
+  if (trimmed === currentUrl.trim()) return;
+  try {
+    const res = await api(`/api/tracks/${trackId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ download_url: trimmed }),
+    });
+    const dom = res.track && res.track.domain ? ` (${res.track.domain})` : "";
+    showToast(
+      trimmed ? `Download-URL bijgewerkt${dom}.` : "Download-URL gewist.",
+      "success"
+    );
+    await refreshAll();
+  } catch (err) {
+    showToast(`URL bijwerken mislukt: ${err.message}`, "error");
+  }
+}
+
 function openRowContextMenu(clientX, clientY, targetType, targetId, rowEl) {
   closeColumnContextMenu();
   const menu = document.getElementById("rowContextMenu");
   if (!menu) return;
 
   const IC_FOLDER = `<svg viewBox="0 0 16 16"><path fill="currentColor" d="M1.5 3h4.6l1.3 1.5h7.1V13h-13V3Zm1.5 3v5.5h10V6H3Z"/></svg>`;
+  const IC_MOVE = `<svg viewBox="0 0 16 16"><path fill="currentColor" d="M2 3h4.2l1.2 1.4H14V13H2V3Zm1.4 2.8v5.8h9.2V5.8H3.4Zm4.2 1.1L10.3 9 7.6 11.1V9.7H5.2V8.3h2.4V6.9Z"/></svg>`;
   const IC_RECOVER = `<svg viewBox="0 0 16 16"><path fill="currentColor" d="M6.8 2a4.8 4.8 0 1 0 3.04 8.51l3.33 3.33 1.06-1.06-3.33-3.33A4.8 4.8 0 0 0 6.8 2Zm0 1.4a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8Z"/></svg>`;
   const IC_TAG = `<svg viewBox="0 0 16 16"><path fill="currentColor" d="M2 2.5h5.2l6.5 6.5-4.7 4.7L2.5 7.2V2.5H2Zm3.3 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg>`;
   const IC_PLAY = `<svg viewBox="0 0 16 16"><path fill="currentColor" d="M4.2 2.5 13 8l-8.8 5.5v-11Z"/></svg>`;
@@ -2056,16 +2574,19 @@ function openRowContextMenu(clientX, clientY, targetType, targetId, rowEl) {
 
   let hasFile = false;
   let isDeleted = false;
+  let currentPlaylistId = null;
   let ownerTrackId = null;
   let soundcloudUrl = "";
   let playBtn = null;
   let delBtn = null;
   let restoreBtn = null;
+  let permDelBtn = null;
 
   if (targetType === "track") {
     const track = state.tracks.find((x) => x.id === targetId);
     if (!track) return;
     ownerTrackId = track.id;
+    currentPlaylistId = track.playlist_id ?? null;
     isDeleted = track.status === "verwijderd";
     const files = Array.isArray(track.files) ? track.files : [];
     hasFile = files.some((f) => f.exists_on_disk) || Boolean(track.local_file_path);
@@ -2073,20 +2594,73 @@ function openRowContextMenu(clientX, clientY, targetType, targetId, rowEl) {
     playBtn = rowEl ? rowEl.querySelector(".btn-play-track") : null;
     delBtn = rowEl ? rowEl.querySelector(".btn-delete-track") : null;
     restoreBtn = rowEl ? rowEl.querySelector(".btn-restore-track") : null;
+    permDelBtn = rowEl ? rowEl.querySelector(".btn-perm-delete-track") : null;
   } else {
     const parentId = rowEl ? Number(rowEl.dataset.parentTrackId) : null;
     const parentTrack = state.tracks.find((x) => x.id === parentId);
     const sub = parentTrack && (parentTrack.files || []).find((f) => f.id === targetId);
     if (!sub) return;
     ownerTrackId = parentId;
+    currentPlaylistId = sub.playlist_id ?? null;
     isDeleted = Boolean(sub.is_deleted || (parentTrack && parentTrack.status === "verwijderd"));
     hasFile = Boolean(sub.exists_on_disk || sub.file_path);
     playBtn = rowEl ? rowEl.querySelector(".btn-play-subfile") : null;
     delBtn = rowEl ? rowEl.querySelector(".btn-delete-subfile") : null;
     restoreBtn = rowEl ? rowEl.querySelector(".btn-restore-subfile") : null;
+    permDelBtn = rowEl ? rowEl.querySelector(".btn-perm-delete-subfile") : null;
   }
 
+  const totalSelected = getMultiSelectionCount();
+  const isPartOfMultiSelection =
+    totalSelected > 1 &&
+    ((targetType === "track" && state.selectedTrackIds.has(targetId)) ||
+      (targetType === "file" && state.selectedFileIds.has(targetId)));
+
+  const moveSubItems = [
+    {
+      label: "Import (geen playlist)",
+      checked: !isPartOfMultiSelection && currentPlaylistId === null,
+      onClick: () => {
+        if (isPartOfMultiSelection) {
+          assignSelectionToPlaylist(
+            Array.from(state.selectedTrackIds),
+            Array.from(state.selectedFileIds),
+            null
+          );
+        } else if (targetType === "track") {
+          assignTrackToPlaylist(targetId, null);
+        } else {
+          assignSubfileToPlaylist(targetId, null);
+        }
+      },
+    },
+    ...state.playlists.map((p) => ({
+      label: p.name,
+      checked: !isPartOfMultiSelection && currentPlaylistId === p.id,
+      onClick: () => {
+        if (isPartOfMultiSelection) {
+          assignSelectionToPlaylist(
+            Array.from(state.selectedTrackIds),
+            Array.from(state.selectedFileIds),
+            p.id
+          );
+        } else if (targetType === "track") {
+          assignTrackToPlaylist(targetId, p.id);
+        } else {
+          assignSubfileToPlaylist(targetId, p.id);
+        }
+      },
+    })),
+  ];
+
   const items = [];
+  items.push({
+    icon: IC_MOVE,
+    label: isPartOfMultiSelection ? `Verplaats ${totalSelected} items naar...` : "Verplaats naar...",
+    disabled: isDeleted && !isPartOfMultiSelection,
+    submenu: moveSubItems,
+  });
+  items.push({ sep: true });
   items.push({
     icon: IC_FOLDER,
     label: hasFile ? "Bestandslocatie openen" : "Bestandslocatie openen (geen bestand)",
@@ -2107,6 +2681,14 @@ function openRowContextMenu(clientX, clientY, targetType, targetId, rowEl) {
     disabled: isDeleted,
     onClick: () => openTagModal(targetType, targetId),
   });
+  if (targetType === "track") {
+    items.push({
+      icon: IC_LINK,
+      label: "Download-URL bewerken...",
+      disabled: isDeleted,
+      onClick: () => editTrackDownloadUrl(targetId),
+    });
+  }
   if (playBtn) {
     items.push({
       icon: IC_PLAY,
@@ -2133,6 +2715,15 @@ function openRowContextMenu(clientX, clientY, targetType, targetId, rowEl) {
       disabled: false,
       onClick: () => restoreBtn.click(),
     });
+    if (permDelBtn) {
+      items.push({
+        icon: IC_TRASH,
+        label: targetType === "file" ? "Bestand definitief verwijderen..." : "Definitief verwijderen...",
+        danger: true,
+        disabled: false,
+        onClick: () => permDelBtn.click(),
+      });
+    }
   } else if (delBtn) {
     items.push({
       icon: IC_TRASH,
@@ -2144,11 +2735,49 @@ function openRowContextMenu(clientX, clientY, targetType, targetId, rowEl) {
   }
 
   menu.innerHTML = "";
+  const submenuEls = [];
   items.forEach((item) => {
     if (item.sep) {
       const sep = document.createElement("div");
       sep.className = "rb-ctx-sep";
       menu.appendChild(sep);
+      return;
+    }
+    if (Array.isArray(item.submenu)) {
+      const wrap = document.createElement("div");
+      wrap.className = "rb-ctx-subwrap";
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "rb-ctx-item has-submenu";
+      btn.disabled = Boolean(item.disabled);
+      btn.innerHTML = `<span class="rb-ctx-item-left">${item.icon}<span>${escapeHtml(item.label)}</span></span><span class="rb-ctx-arrow">&#9656;</span>`;
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        if (!btn.disabled) wrap.classList.toggle("is-open");
+      });
+      wrap.appendChild(btn);
+
+      if (!item.disabled) {
+        const sub = document.createElement("div");
+        sub.className = "rb-ctx-submenu";
+        item.submenu.forEach((subItem) => {
+          const sbtn = document.createElement("button");
+          sbtn.type = "button";
+          sbtn.className = "rb-ctx-item";
+          sbtn.innerHTML = `<span class="rb-ctx-check">${subItem.checked ? "&#10003;" : ""}</span><span>${escapeHtml(subItem.label)}</span>`;
+          sbtn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            closeRowContextMenu();
+            if (subItem.onClick) subItem.onClick();
+          });
+          sub.appendChild(sbtn);
+        });
+        wrap.appendChild(sub);
+        submenuEls.push(sub);
+      }
+
+      menu.appendChild(wrap);
       return;
     }
     const btn = document.createElement("button");
@@ -2169,8 +2798,13 @@ function openRowContextMenu(clientX, clientY, targetType, targetId, rowEl) {
   const rect = menu.getBoundingClientRect();
   const maxX = window.innerWidth - rect.width - 8;
   const maxY = window.innerHeight - rect.height - 8;
-  menu.style.left = `${Math.max(6, Math.min(clientX, maxX))}px`;
+  const finalLeft = Math.max(6, Math.min(clientX, maxX));
+  menu.style.left = `${finalLeft}px`;
   menu.style.top = `${Math.max(6, Math.min(clientY, maxY))}px`;
+
+  // Flip submenus to the left if not enough space on the right
+  const openLeft = finalLeft + rect.width + 210 > window.innerWidth;
+  submenuEls.forEach((sub) => sub.classList.toggle("open-left", openLeft));
 }
 
 // ---------- Missing File Recovery & Subitem Linking Modal ----------
@@ -2579,6 +3213,33 @@ function initEvents() {
     }
   });
 
+  const btnOpenDownloads = document.getElementById("btnOpenDownloadsFolder");
+  if (btnOpenDownloads) {
+    btnOpenDownloads.addEventListener("click", async () => {
+      try {
+        await api("/api/open-downloads-folder", { method: "POST" });
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+  }
+
+  // Multi-select header toggle & clear selection button
+  const btnSelectAll = document.getElementById("btnSelectAllTracks");
+  if (btnSelectAll) {
+    btnSelectAll.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleSelectAllVisible();
+    });
+  }
+  const btnClearSel = document.getElementById("btnClearSelection");
+  if (btnClearSel) {
+    btnClearSel.addEventListener("click", (e) => {
+      e.stopPropagation();
+      clearMultiSelection();
+    });
+  }
+
   // Import list click & drop target (unassigns playlist -> moves file back to music/ root)
   const importBtn = document.getElementById("btnImportList");
   importBtn.addEventListener("click", () => {
@@ -2679,10 +3340,12 @@ function initEvents() {
           auto_close_popup_seconds: Number(document.getElementById("setAutoClosePopupSeconds").value) || 10,
           auto_close_download_tab: document.getElementById("setAutoCloseDownloadTab").checked,
           minimize_browser_on_download: document.getElementById("setMinimizeOnDownload").checked,
+          highlight_buttons: document.getElementById("setHighlightButtons").checked,
+          focus_auth_tab: document.getElementById("setFocusAuthTab").checked,
+          block_duplicate_downloads: document.getElementById("setBlockDuplicateDownloads").checked,
           scan_open_track_pages: document.getElementById("setScanOpenTrackPages").checked,
           scan_delay_ms: Number(document.getElementById("setDelayMs").value) || 1200,
           check_updates_on_start: document.getElementById("setCheckUpdatesOnStart").checked,
-          github_repo: document.getElementById("setGithubRepo").value.trim(),
         }),
       });
       state.settings = saved;

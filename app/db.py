@@ -174,6 +174,9 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "auto_close_download_tab": "true",
     "minimize_browser_on_download": "true",
     "mute_business_browser": "true",
+    "highlight_buttons": "true",
+    "focus_auth_tab": "true",
+    "block_duplicate_downloads": "true",
     "github_repo": "ryanv1995/scmusicmanager",
     "check_updates_on_start": "true",
 }
@@ -581,6 +584,10 @@ def list_tracks(
             ph = ",".join("?" for _ in st_vals)
             clauses.append(f"t.status IN ({ph})")
             params.extend(st_vals)
+        else:
+            clauses.append("t.status != 'verwijderd'")
+    else:
+        clauses.append("t.status != 'verwijderd'")
 
     if link_type and link_type != "all":
         lt_vals = [v.strip() for v in link_type.split(",") if v.strip() and v.strip() != "all"]
@@ -658,11 +665,50 @@ def update_track(
     local_files: list[str] | None = None,
     playlist_id: int | None = None,
     clear_playlist: bool = False,
+    download_url: str | None = None,
+    update_download_url: bool = False,
 ) -> dict[str, Any] | None:
     updates: list[str] = []
     params: list[Any] = []
 
     now = _utc_now()
+    if update_download_url:
+        raw_in = (download_url or "").strip()
+        existing = get_track(track_id)
+        if not existing:
+            return None
+        if raw_in:
+            if not raw_in.lower().startswith(("http://", "https://")):
+                raw_in = f"https://{raw_in}"
+            decoded = decode_gate_sc_url(raw_in) or raw_in
+            dom = extract_domain(decoded)
+            ltype = classify_link(decoded, bool(existing.get("has_native_download")))
+            updates.extend(
+                [
+                    "raw_buy_url = ?",
+                    "decoded_url = ?",
+                    "domain = ?",
+                    "link_type = ?",
+                    "scanned_detail = 1",
+                ]
+            )
+            params.extend([raw_in, decoded, dom, ltype])
+            if status is None and existing.get("status") == "geen_link":
+                status = "nieuw"
+        else:
+            has_native = bool(existing.get("has_native_download"))
+            updates.extend(
+                [
+                    "raw_buy_url = NULL",
+                    "decoded_url = NULL",
+                    "domain = NULL",
+                    "link_type = ?",
+                ]
+            )
+            params.append("native_sc" if has_native else "none")
+            if status is None and existing.get("status") == "nieuw" and not has_native:
+                status = "geen_link"
+
     if status is not None:
         if status not in VALID_STATUSES:
             raise ValueError(f"Ongeldige status: {status}")
@@ -1172,8 +1218,8 @@ def get_stats() -> dict[str, int]:
             row = conn.execute(
                 """
                 SELECT
-                    COUNT(*) AS total,
-                    SUM(CASE WHEN decoded_url IS NOT NULL OR has_native_download = 1 THEN 1 ELSE 0 END) AS with_link,
+                    SUM(CASE WHEN status != 'verwijderd' THEN 1 ELSE 0 END) AS total,
+                    SUM(CASE WHEN status != 'verwijderd' AND (decoded_url IS NOT NULL OR has_native_download = 1) THEN 1 ELSE 0 END) AS with_link,
                     SUM(CASE WHEN scanned_detail = 1 THEN 1 ELSE 0 END) AS scanned_detail,
                     SUM(CASE WHEN status = 'nieuw' THEN 1 ELSE 0 END) AS nieuw,
                     SUM(CASE WHEN status = 'gedownload' THEN 1 ELSE 0 END) AS gedownload,

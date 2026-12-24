@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <title>SC Download-browser Beheer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 310px;
+      background: #0d0d0f;
+      color: #e4e4e7;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 12px;
+      padding: 12px;
+      user-select: none;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #242429;
+      margin-bottom: 10px;
+    }
+    .header h1 {
+      font-size: 13px;
+      font-weight: 600;
+      color: #ffffff;
+      letter-spacing: 0.01em;
+    }
+    .status-pill {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 3px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .status-pill.active {
+      background: rgba(30, 201, 34, 0.16);
+      border: 1px solid #1ec922;
+      color: #4ade80;
+    }
+    .status-pill.paused {
+      background: rgba(245, 158, 11, 0.18);
+      border: 1px solid #f59e0b;
+      color: #fbbf24;
+    }
+    .master-btn {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 4px;
+      border: 1px solid #f59e0b;
+      background: rgba(245, 158, 11, 0.16);
+      color: #fbbf24;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      margin-bottom: 10px;
+      transition: background 0.12s ease;
+    }
+    .master-btn:hover {
+      background: rgba(245, 158, 11, 0.26);
+    }
+    .master-btn.is-paused {
+      border-color: #1ec922;
+      background: rgba(30, 201, 34, 0.18);
+      color: #4ade80;
+    }
+    .master-btn.is-paused:hover {
+      background: rgba(30, 201, 34, 0.28);
+    }
+    .card {
+      background: #16161a;
+      border: 1px solid #2a2a30;
+      border-top: 2px solid #0b75ff;
+      border-radius: 4px;
+      padding: 9px 10px;
+      margin-bottom: 10px;
+    }
+    .card-title {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #8f8f99;
+      margin-bottom: 8px;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 5px 0;
+      border-bottom: 1px solid #222228;
+      cursor: pointer;
+    }
+    .toggle-row:last-child {
+      border-bottom: none;
+      padding-bottom: 1px;
+    }
+    .toggle-row.is-dimmed {
+      opacity: 0.45;
+    }
+    .toggle-label {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .toggle-label strong {
+      font-size: 12px;
+      font-weight: 500;
+      color: #e4e4e7;
+    }
+    .toggle-label small {
+      font-size: 10.5px;
+      color: #7e7e88;
+    }
+    .switch {
+      position: relative;
+      width: 34px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #2f2f37;
+      border-radius: 999px;
+      transition: background 0.15s ease;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      left: 2px;
+      top: 2px;
+      background: #ffffff;
+      border-radius: 50%;
+      transition: transform 0.15s ease;
+    }
+    .switch input:checked + .slider {
+      background: #0b75ff;
+    }
+    .switch input:checked + .slider::before {
+      transform: translateX(16px);
+    }
+    .action-btn {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 4px;
+      border: 1px solid #0b75ff;
+      background: #0b75ff;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .action-btn:hover {
+      background: #0964d9;
+    }
+    .msg {
+      margin-top: 6px;
+      min-height: 15px;
+      font-size: 11px;
+      color: #9c9ca6;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>SC Download-browser</h1>
+    <span id="statusPill" class="status-pill active">Actief</span>
+  </div>
+
+  <button type="button" id="btnToggleMaster" class="master-btn">
+    <span id="masterIcon">&#10074;&#10074;</span>
+    <span id="masterLabel">Alle JS-stappen pauzeren</span>
+  </button>
+
+  <div class="card" id="togglesCard">
+    <div class="card-title">Actieve onderdelen</div>
+
+    <label class="toggle-row" data-row="autofill">
+      <span class="toggle-label">
+        <strong>Autofill</strong>
+        <small>Naam, e-mail, comment &amp; consent</small>
+      </span>
+      <span class="switch">
+        <input type="checkbox" id="chkAutofill" checked />
+        <span class="slider"></span>
+      </span>
+    </label>
+
+    <label class="toggle-row" data-row="highlighter">
+      <span class="toggle-label">
+        <strong>Knop-highlight</strong>
+        <small>Blauw oplichten van knoppen</small>
+      </span>
+      <span class="switch">
+        <input type="checkbox" id="chkHighlighter" checked />
+        <span class="slider"></span>
+      </span>
+    </label>
+
+    <label class="toggle-row" data-row="autoclose">
+      <span class="toggle-label">
+        <strong>Tabs automatisch sluiten</strong>
+        <small>Social-popups &amp; download-tabs</small>
+      </span>
+      <span class="switch">
+        <input type="checkbox" id="chkAutoClose" checked />
+        <span class="slider"></span>
+      </span>
+    </label>
+
+    <label class="toggle-row" data-row="minimize">
+      <span class="toggle-label">
+        <strong>Browser minimaliseren</strong>
+        <small>Verbergen tijdens actieve download</small>
+      </span>
+      <span class="switch">
+        <input type="checkbox" id="chkMinimize" checked />
+        <span class="slider"></span>
+      </span>
+    </label>
+
+    <label class="toggle-row" data-row="mute">
+      <span class="toggle-label">
+        <strong>Geluid dempen</strong>
+        <small>Alle tabs stil houden</small>
+      </span>
+      <span class="switch">
+        <input type="checkbox" id="chkMute" checked />
+        <span class="slider"></span>
+      </span>
+    </label>
+  </div>
+
+  <button type="button" id="btnFillNow" class="action-btn">Nu eenmalig invullen (autofill)</button>
+  <div id="popupMsg" class="msg"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
