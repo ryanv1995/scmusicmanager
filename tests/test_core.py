@@ -156,8 +156,8 @@ def test_db_organizer_and_api() -> None:
 
                 r_biz = client.get("/api/business-browser/status")
                 assert r_biz.status_code == 200
-                assert "profile_zakelijk" in r_biz.json()["profile_dir"]
-                assert db.PROFILE_PRIVE_DIR != db.PROFILE_ZAKELIJK_DIR
+                assert "profile_download" in r_biz.json()["profile_dir"]
+                assert db.PROFILE_PREVIEW_DIR != db.PROFILE_DOWNLOAD_DIR
 
                 r_af = client.get("/api/autofill-config")
                 assert r_af.status_code == 200

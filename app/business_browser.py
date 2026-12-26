@@ -53,11 +53,11 @@ def _clear_stale_extension_sw_cache(profile_dir: Path) -> bool:
 class BusinessBrowserManager:
     """
     Launches a genuine, unmodified Chrome/Edge browser instance using a
-    completely isolated profile folder (data/chrome_profile_zakelijk).
+    completely isolated profile folder (data/chrome_profile_download).
 
     Because this is a real Chrome/Edge process (not Playwright-automated),
     SoundCloud, Google, Facebook, and Apple sign-in work natively, and all
-    cookies/sessions stay strictly separated from the private SoundCloud account.
+    cookies/sessions stay strictly separated from the preview SoundCloud account.
     Downloads go directly to the user's Downloads folder where the watcher
     automatically organizes them.
     """
@@ -68,7 +68,7 @@ class BusinessBrowserManager:
         self._procs: list[subprocess.Popen[Any]] = []
         self._state: dict[str, Any] = {
             "browser_open": False,
-            "profile_dir": str(db.PROFILE_ZAKELIJK_DIR),
+            "profile_dir": str(db.PROFILE_DOWNLOAD_DIR),
             "last_url": None,
             "message": "Download-browser niet geopend.",
         }
@@ -87,20 +87,20 @@ class BusinessBrowserManager:
                 "Geen Google Chrome of Microsoft Edge gevonden. Installeer Chrome of Edge.",
             )
 
-        db.PROFILE_ZAKELIJK_DIR.mkdir(parents=True, exist_ok=True)
+        db.PROFILE_DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
         with self._lock:
             self._procs = [p for p in self._procs if p.poll() is None]
             already_running = len(self._procs) > 0
         if not already_running:
-            db.apply_quiet_chrome_prefs(db.PROFILE_ZAKELIJK_DIR)
-            _clear_stale_extension_sw_cache(db.PROFILE_ZAKELIJK_DIR)
+            db.apply_quiet_chrome_prefs(db.PROFILE_DOWNLOAD_DIR)
+            _clear_stale_extension_sw_cache(db.PROFILE_DOWNLOAD_DIR)
 
         settings = db.get_settings()
         mute_audio = settings.get("mute_business_browser", "true").lower() == "true"
 
         args = [
             exe,
-            f"--user-data-dir={db.PROFILE_ZAKELIJK_DIR}",
+            f"--user-data-dir={db.PROFILE_DOWNLOAD_DIR}",
             *db.QUIET_CHROME_FLAGS,
         ]
         if mute_audio:

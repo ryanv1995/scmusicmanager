@@ -38,9 +38,9 @@ BASE_DIR = get_base_dir()
 RESOURCE_DIR = get_resource_dir()
 DATA_DIR = BASE_DIR / "data"
 DB_PATH = DATA_DIR / "tracks.db"
-PROFILE_PRIVE_DIR = DATA_DIR / "chrome_profile_prive"
-PROFILE_ZAKELIJK_DIR = DATA_DIR / "chrome_profile_zakelijk"
-BROWSER_PROFILE_DIR = PROFILE_PRIVE_DIR
+PROFILE_PREVIEW_DIR = DATA_DIR / "chrome_profile_preview"
+PROFILE_DOWNLOAD_DIR = DATA_DIR / "chrome_profile_download"
+BROWSER_PROFILE_DIR = PROFILE_PREVIEW_DIR
 DEFAULT_MUSIC_DIR = (
     (Path.home() / "Music" / "SCMusicManager")
     if (getattr(sys, "frozen", False) and sys.platform == "darwin")

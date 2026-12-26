@@ -434,7 +434,7 @@ class ScannerManager:
                     "Het Preview inlog-venster van Chrome/Edge staat nog open. "
                     "Sluit dat venster eerst nadat je bent ingelogd en klik daarna opnieuw op 'Scan Likes'."
                 )
-            lockfile = db.PROFILE_PRIVE_DIR / "SingletonLock"
+            lockfile = db.PROFILE_PREVIEW_DIR / "SingletonLock"
             if lockfile.exists():
                 try:
                     lockfile.unlink()
@@ -445,19 +445,19 @@ class ScannerManager:
                     )
 
             _, channel = db.find_system_browser()
-            db.PROFILE_PRIVE_DIR.mkdir(parents=True, exist_ok=True)
-            db.apply_quiet_chrome_prefs(db.PROFILE_PRIVE_DIR)
+            db.PROFILE_PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
+            db.apply_quiet_chrome_prefs(db.PROFILE_PREVIEW_DIR)
             self._log(
                 f"Preview-browser wordt op de achtergrond gestart ({channel or 'chromium'})..."
                 if background
-                else f"Preview-browser wordt gestart ({channel or 'chromium'}) met profiel data/chrome_profile_prive..."
+                else f"Preview-browser wordt gestart ({channel or 'chromium'}) met profiel data/chrome_profile_preview..."
             )
             args = list(db.QUIET_CHROME_FLAGS)
             if background:
                 args.extend(["--start-minimized", "--mute-audio"])
 
             launch_kwargs: dict[str, Any] = {
-                "user_data_dir": str(db.PROFILE_PRIVE_DIR),
+                "user_data_dir": str(db.PROFILE_PREVIEW_DIR),
                 "headless": False,
                 "locale": "nl-NL",
                 "args": args,
@@ -516,12 +516,12 @@ class ScannerManager:
                         close_browser_now()
                     exe, channel = db.find_system_browser()
                     if exe:
-                        db.PROFILE_PRIVE_DIR.mkdir(parents=True, exist_ok=True)
-                        db.apply_quiet_chrome_prefs(db.PROFILE_PRIVE_DIR)
+                        db.PROFILE_PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
+                        db.apply_quiet_chrome_prefs(db.PROFILE_PREVIEW_DIR)
                         self._login_proc = subprocess.Popen(
                             [
                                 exe,
-                                f"--user-data-dir={db.PROFILE_PRIVE_DIR}",
+                                f"--user-data-dir={db.PROFILE_PREVIEW_DIR}",
                                 *db.QUIET_CHROME_FLAGS,
                                 SOUNDCLOUD_HOME_URL,
                             ]

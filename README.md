@@ -1,16 +1,16 @@
-# SC Music Manager — V.0.3.0
+# SC Music Manager — V.0.4.0
 
 Een lokale desktop-/webapp (Windows & macOS) in **donkere pro-audio stijl** voor DJ's om SoundCloud-likes gestructureerd in te lezen, koop- en downloadlinks te verzamelen, downloads automatisch uit te pakken en je muziekcollectie met playlists, subitems en ID3-tags te beheren.
 
-> **ARVEmedia 2027 | V.0.3.0**
+> **ARVEmedia 2027 | V.0.4.0**
 
 ---
 
 ## Belangrijkste functies
 
 - **Strikt gescheiden accounts**
-  - **Preview-account** (`data/chrome_profile_prive`): leest je SoundCloud-likes en koop-/downloadknoppen (`gate.sc`) in.
-  - **Download-account** (`data/chrome_profile_zakelijk`): opent downloadpagina's in een aparte, gedempte Chrome-browser zodat accounts nooit door elkaar lopen.
+  - **Preview-account** (`data/chrome_profile_preview`): leest op de achtergrond je SoundCloud-likes en koop-/downloadknoppen (`gate.sc`) in en sluit automatisch zodra de scan klaar is.
+  - **Download-account** (`data/chrome_profile_download`): opent downloadpagina's in een aparte, gedempte Chrome-browser zodat accounts nooit door elkaar lopen.
 - **Pro-Audio Collection Interface**
   - Donkere studio-UI met **Audio Preview Deck** (Play/Pause/Stop, versleepbare tijdlijn, volume & spatiebalk-sneltoets).
   - **Import-lijst & eigen Playlists** met multi-select, drag-and-drop en rechtermuisknop **Verplaats naar...** die direct worden gespiegeld in `music/<Playlist>/`.
@@ -20,12 +20,14 @@ Een lokale desktop-/webapp (Windows & macOS) in **donkere pro-audio stijl** voor
   - Pakt `.zip`-pakketten direct plat uit in de muziekmap (inclusief ontdubbeling op voorkeursformaat zoals `.wav` boven `.mp3`) en onthoudt alle losse bestanden als uitklapbare **subitems**.
   - **Live actieve browser-downloads** voortgangsbalk + beveiliging tegen overlappende downloads.
   - **Bestanden herstellen & koppelen**-modal met filters (`Openstaand` / `Al gekoppeld` / `Alle bestanden`) en directe bestandskeuze op PC.
-  - **Archiefmodus**: verwijderde tracks of losse subitems worden veilig bewaard in `archive/` en kunnen met één klik worden hersteld.
+  - **Archiefmodus**: verwijderde tracks of losse subitems worden veilig bewaard in `archive/` (en alleen getoond op de *Verwijderd*-pagina), en kunnen met één klik worden hersteld of definitief verwijderd.
+  - **Download-URL bewerken & Dubbele-download bescherming**: rechtermuisklik op een track om de download-URL handmatig aan te passen, directe knop om de `Downloads`-map te openen bij ongekoppelde downloads, en automatische blokkering van dubbele opeenvolgende downloads.
 - **ID3 / Audiotag Editor & Verkenner-integratie**
   - Klik op de kolom **Artist** om tags (`Artiest`, `Titel`, `Album`, `Genre`, `BPM`, `Key`, `Jaar`, `Opmerking`) direct in `.wav`, `.mp3`, `.aiff`, `.flac`, `.m4a`, `.ogg` en `.opus` te bewerken en optioneel de bestandsnaam bij te werken.
   - Rechtermuisklik op elke regel om direct de **bestandslocatie in Windows Verkenner** te openen.
-- **Companion Chrome-extensie (`chrome_extension_autofill/` v2.1.4)**
-  - Vult je eigen naam, e-mailadres, comment-tekst en consent-checkbox automatisch voor in en licht klikbare gate-knoppen visueel op.
+- **Companion Chrome-extensie (`chrome_extension_autofill/` v2.2.4)**
+  - Vult je eigen naam, e-mailadres, comment-tekst en consent-checkbox automatisch voor in en licht klikbare gate-knoppen & SoundCloud Repost visueel op.
+  - Eigen extensie-popup om alle (of losse) JS-stappen live te pauzeren tijdens het bladeren, inclusief `PAUZE`-badge.
   - Dempt de Download-browser, sluit social-popups (Instagram/TikTok/enz.) automatisch na de ingestelde tijd, minimaliseert de browser zodra een download loopt, en toont kort `Download klaar` wanneer een download is afgerond.
 
 ---
@@ -56,7 +58,7 @@ De applicatie opent automatisch op `http://127.0.0.1:8000` en draait met een ico
 ```powershell
 .\build.bat
 ```
-De Windows-build komt in `releases/dist/SCMusicManager_v0.3.0/SCMusicManager.exe`.
+De Windows-build komt in `releases/dist/SCMusicManager_v0.4.0/SCMusicManager.exe`.
 
 **Automatisch via GitHub Actions (Windows `.exe` + Apple macOS `.app`):**
 De meegeleverde workflow `.github/workflows/build-release.yml` bouwt automatisch zowel `SCMusicManager_v<versie>_Windows.zip` als `SCMusicManager_v<versie>_macOS.zip` zodra je een release publiceert (of handmatig start via **GitHub → Actions → Build Windows & macOS Releases → Run workflow**).
@@ -76,7 +78,7 @@ De meegeleverde workflow `.github/workflows/build-release.yml` bouwt automatisch
 
 ```text
 ├── app/
-│   ├── __init__.py              # App-naam en versie (0.3.0)
+│   ├── __init__.py              # App-naam en versie (0.4.0)
 │   ├── main.py                  # FastAPI backend & API-endpoints
 │   ├── db.py                    # SQLite database (tracks, subitems, playlists, instellingen)
 │   ├── scanner.py               # SoundCloud likes-scanner (Preview-account)
