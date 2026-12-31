@@ -1,8 +1,8 @@
-# SC Music Manager — V.0.4.0
+# SC Music Manager — V.0.4.1
 
 Een lokale desktop-/webapp (Windows & macOS) in **donkere pro-audio stijl** voor DJ's om SoundCloud-likes gestructureerd in te lezen, koop- en downloadlinks te verzamelen, downloads automatisch uit te pakken en je muziekcollectie met playlists, subitems en ID3-tags te beheren.
 
-> **ARVEmedia 2027 | V.0.4.0**
+> **ARVEmedia 2027 | V.0.4.1**
 
 ---
 
@@ -78,7 +78,7 @@ De meegeleverde workflow `.github/workflows/build-release.yml` bouwt automatisch
 
 ```text
 ├── app/
-│   ├── __init__.py              # App-naam en versie (0.4.0)
+│   ├── __init__.py              # App-naam en versie (0.4.1)
 │   ├── main.py                  # FastAPI backend & API-endpoints
 │   ├── db.py                    # SQLite database (tracks, subitems, playlists, instellingen)
 │   ├── scanner.py               # SoundCloud likes-scanner (Preview-account)
