@@ -2,7 +2,7 @@
 
 Een lokale desktop-/webapp (Windows & macOS) in **donkere pro-audio stijl** voor DJ's om SoundCloud-likes gestructureerd in te lezen, koop- en downloadlinks te verzamelen, downloads automatisch uit te pakken en je muziekcollectie met playlists, subitems en ID3-tags te beheren.
 
-> **ARVEmedia 2027 | V.0.4.1**
+> **V.0.4.1**
 
 ---
 
