@@ -110,6 +110,81 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 loadPauseState();
 
+// ---------- URL Loop Detector (> 4x achter elkaar dezelfde URL) ----------
+
+const LOOP_MAX_COUNT = 4;
+const LOOP_WINDOW_MS = 60 * 1000; // binnen 60 seconden
+const loopHistory = []; // { urlKey, ts }
+
+function normalizeUrlForLoopCheck(rawUrl) {
+  if (!rawUrl || isBlankOrNewTabUrl(rawUrl) || isDonePageUrl(rawUrl)) return "";
+  try {
+    const u = new URL(rawUrl);
+    if (!["http:", "https:"].includes(u.protocol)) return "";
+    if (u.hostname === "127.0.0.1" || u.hostname === "localhost") return "";
+    return `${u.origin}${u.pathname}`.toLowerCase().replace(/\/+$/, "");
+  } catch (_err) {
+    return "";
+  }
+}
+
+async function triggerLoopProtection(urlKey, count, tabId) {
+  // 1. Stop highlighter & human_speeder via de bestaande pause-state
+  pauseState.pauseHighlighter = true;
+  await chrome.storage.local.set({ [PAUSE_KEY]: pauseState });
+
+  // 2. Zet een duidelijke badge op het extensie-icoontje
+  try {
+    chrome.action.setBadgeText({ text: "LOOP" });
+    chrome.action.setBadgeBackgroundColor({ color: "#dc2626" });
+  } catch (_err) {}
+
+  // 3. Toon een directe melding in het actieve tabblad (zonder extra permissions nodig)
+  const msg = `Loop gedetecteerd!\nDe URL is ${count}x achter elkaar geopend:\n${urlKey}\n\nAutomatisch klikken (human_speeder) is gepauzeerd.`;
+  console.warn("[human_speeder]", msg);
+  if (tabId) {
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId },
+        func: (text) => {
+          window.alert(text);
+        },
+        args: [msg],
+      });
+    } catch (_err) {}
+  }
+
+  // Reset de geschiedenis zodat de gebruiker na hervatten opnieuw kan beginnen
+  loopHistory.length = 0;
+}
+
+function recordOpenedUrl(rawUrl, tabId) {
+  const urlKey = normalizeUrlForLoopCheck(rawUrl);
+  if (!urlKey) return;
+
+  const now = Date.now();
+  // Verwijder oude entries buiten het tijdsvenster
+  while (loopHistory.length > 0 && now - loopHistory[0].ts > LOOP_WINDOW_MS) {
+    loopHistory.shift();
+  }
+
+  // Alleen tellen als het echt dezelfde URL achter elkaar is
+  const last = loopHistory[loopHistory.length - 1];
+  if (last && last.urlKey === urlKey) {
+    // Negeer dubbele onUpdated-events binnen 1.5s voor dezelfde tab-lading
+    if (now - last.ts < 1500) return;
+    loopHistory.push({ urlKey, ts: now });
+  } else {
+    // Nieuwe URL: reeks opnieuw starten
+    loopHistory.length = 0;
+    loopHistory.push({ urlKey, ts: now });
+  }
+
+  if (loopHistory.length > LOOP_MAX_COUNT) {
+    triggerLoopProtection(urlKey, loopHistory.length, tabId);
+  }
+}
+
 // ---------- Auto-Mute All Tabs in Download Browser ----------
 
 async function muteTabIfEnabled(tabId) {
@@ -474,19 +549,20 @@ chrome.tabs.onCreated.addListener((tab) => {
   if (!tab || !tab.id) return;
   muteTabIfEnabled(tab.id);
   const initialUrl = tab.pendingUrl || tab.url || "";
-  if (initialUrl && isSoundCloudAuthorizeUrl(initialUrl)) {
-    focusAuthTab(tab.id, tab.windowId);
-  }
-  if (initialUrl && isClosableDownloadSourceTab(initialUrl)) {
-    chrome.storage.session
-      .set({ [`tabInit_${tab.id}`]: initialUrl, [`tabCur_${tab.id}`]: initialUrl })
-      .catch(() => {});
+  if (initialUrl) {
+    recordOpenedUrl(initialUrl, tab.id);
+    if (isSoundCloudAuthorizeUrl(initialUrl)) {
+      focusAuthTab(tab.id, tab.windowId);
+    }
+    if (isClosableDownloadSourceTab(initialUrl)) {
+      chrome.storage.session
+        .set({ [`tabInit_${tab.id}`]: initialUrl, [`tabCur_${tab.id}`]: initialUrl })
+        .catch(() => {});
+    }
+    maybeSchedulePopupClose(tab.id, initialUrl);
   }
   if (tab.openerTabId) {
     popupOpenerMap.set(tab.id, tab.openerTabId);
-  }
-  if (initialUrl) {
-    maybeSchedulePopupClose(tab.id, initialUrl);
   }
 });
 
@@ -494,10 +570,13 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (changeInfo.audible === true || (tab && tab.audible && !(tab.mutedInfo && tab.mutedInfo.muted))) {
     muteTabIfEnabled(tabId);
   }
-  const candUrl = changeInfo.url || (tab && (tab.url || tab.pendingUrl)) || "";
-  if (changeInfo.url && isSoundCloudAuthorizeUrl(changeInfo.url)) {
-    focusAuthTab(tabId, tab && tab.windowId);
+  if (changeInfo.url) {
+    recordOpenedUrl(changeInfo.url, tabId);
+    if (isSoundCloudAuthorizeUrl(changeInfo.url)) {
+      focusAuthTab(tabId, tab && tab.windowId);
+    }
   }
+  const candUrl = changeInfo.url || (tab && (tab.url || tab.pendingUrl)) || "";
   if (candUrl && isClosableDownloadSourceTab(candUrl)) {
     const initKey = `tabInit_${tabId}`;
     const curKey = `tabCur_${tabId}`;

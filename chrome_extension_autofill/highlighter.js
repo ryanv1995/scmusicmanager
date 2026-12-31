@@ -390,7 +390,8 @@ function getNormalizedBtnText(el) {
     return true;
   }
 
-  function triggerHumanSpeederAction(el) {
+function triggerHumanSpeederAction(el) {
+    if (highlighterPaused || !highlighterEnabledByConfig || !humanSpeederEnabled) return;
     if (!el || !el.isConnected || !isVisibleAndEnabled(el)) return;
     if (wasAlreadyClickedWithSameText(el)) return;
 
@@ -423,8 +424,8 @@ function getNormalizedBtnText(el) {
     el.click();
   }
 
-  function scheduleHumanSpeeder(el) {
-    if (!humanSpeederEnabled) return;
+function scheduleHumanSpeeder(el) {
+    if (!humanSpeederEnabled || highlighterPaused || !highlighterEnabledByConfig) return;
     if (el.dataset.scHlSpeederScheduled === "1" || wasAlreadyClickedWithSameText(el)) return;
 
     const now = Date.now();
@@ -439,6 +440,7 @@ function getNormalizedBtnText(el) {
 
     setTimeout(() => {
       delete el.dataset.scHlSpeederScheduled;
+      if (highlighterPaused || !highlighterEnabledByConfig) return;
       if (wasAlreadyClickedWithSameText(el)) return;
       triggerHumanSpeederAction(el);
     }, delay);
